@@ -202,8 +202,7 @@ class MainActivity : AppCompatActivity() {
             val c = chat.text.toString().trim()
             if (t.isBlank() || c.isBlank()) { toast("أدخل بيانات البوت أولًا"); return@setOnClickListener }
             prefs.edit().putString("bot_token", t).putString("chat_id", c).apply()
-            if (!hasImagePermission()) ActivityCompat.requestPermissions(this, permissionsToRequest(), requestCode)
-            else enableSync()
+            requestTelegramSetupPermissions()
         }
         autoResume.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("auto_resume_remote_session", checked).apply()
@@ -605,6 +604,31 @@ class MainActivity : AppCompatActivity() {
         val selected = Build.VERSION.SDK_INT >= 34 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
         return full || selected
+    }
+
+    // Telegram setup is presented as one in-app permission step. Android still owns
+    // the actual system dialogs and may show one dialog per permission group.
+    private fun requestTelegramSetupPermissions() {
+        val missing = permissionsToRequest().filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            if (hasImagePermission()) enableSync()
+            else toast("إذن الصور مطلوب لتشغيل إرسال الصور إلى تيليجرام.")
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("تجهيز أذونات تيليجرام")
+            .setMessage(
+                "هنطلب الأذونات العادية المطلوبة من خطوة واحدة: الصور والفيديو، الإشعارات، والكاميرا والموقع لاستخدام أوامرها عند الحاجة. " +
+                "إرسال الصور يحتاج إذن الصور فقط. أوامر الكاميرا والموقع ومشاركة الشاشة ستظل تطلب موافقتك وقت استخدامها. " +
+                "إذن قراءة إشعارات التطبيقات اختياري وله شاشة إعدادات أندرويد مستقلة."
+            )
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("متابعة") { _, _ ->
+                ActivityCompat.requestPermissions(this, missing.toTypedArray(), requestCode)
+            }
+            .show()
     }
 
     private fun startMonitorService() {

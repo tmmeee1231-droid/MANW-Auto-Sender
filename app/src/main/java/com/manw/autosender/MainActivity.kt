@@ -112,6 +112,13 @@ class MainActivity : AppCompatActivity() {
         root.addView(unpairWeb)
         val sessionStatus = label(if (prefs.getBoolean("remote_session_enabled", prefs.getBoolean("web_paired", false))) "جلسة التحكم: نشطة" else "جلسة التحكم: متوقفة")
         root.addView(sessionStatus)
+        val autoResume = CheckBox(this).apply {
+            text = "استئناف جلسة التحكم تلقائيًا عند فتح MANW"
+            setTextColor(0xFFFFD6D6.toInt())
+            isChecked = prefs.getBoolean("auto_resume_remote_session", false)
+        }
+        root.addView(autoResume)
+        root.addView(label("يستأنف هذا الخيار اتصال الموقع ومراقبة الأوامر فقط. الكاميرا والفيديو ومشاركة الشاشة والموقع تحتاج موافقة منفصلة كل مرة.", 13f))
         val resumeSession = Button(this).apply { text = "بدء / استئناف جلسة التحكم" }
         root.addView(resumeSession)
         val stopSession = Button(this).apply { text = "إيقاف جلسة التحكم بالكامل" }
@@ -198,12 +205,17 @@ class MainActivity : AppCompatActivity() {
             if (!hasImagePermission()) ActivityCompat.requestPermissions(this, permissionsToRequest(), requestCode)
             else enableSync()
         }
+        autoResume.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("auto_resume_remote_session", checked).apply()
+            toast(if (checked) "سيتم استئناف جلسة الموقع تلقائيًا عند فتح MANW." else "تم إيقاف الاستئناف التلقائي.")
+        }
         stop.setOnClickListener {
             WorkManager.getInstance(this).cancelUniqueWork(ImageSyncWorker.WORK_NAME)
             WorkManager.getInstance(this).cancelUniqueWork(ImageSyncWorker.WORK_NAME + "_now")
             WorkManager.getInstance(this).cancelUniqueWork(ImageSyncWorker.WORK_NAME + "_event")
             prefs.edit().putBoolean("sync_enabled", false).putBoolean("manual_send_enabled", false)
-                .putBoolean("remote_session_enabled", false).apply()
+                .putBoolean("remote_session_enabled", false).putBoolean("auto_resume_remote_session", false).apply()
+            autoResume.isChecked = false
             stopService(android.content.Intent(this, ImageMonitorService::class.java))
             stopService(android.content.Intent(this, CameraSessionService::class.java))
             stopService(android.content.Intent(this, VideoRecordingService::class.java))
@@ -224,7 +236,9 @@ class MainActivity : AppCompatActivity() {
             WorkManager.getInstance(this).cancelUniqueWork(ImageSyncWorker.WORK_NAME + "_now")
             WorkManager.getInstance(this).cancelUniqueWork(ImageSyncWorker.WORK_NAME + "_event")
             prefs.edit().putBoolean("remote_session_enabled", false)
+                .putBoolean("auto_resume_remote_session", false)
                 .putBoolean("sync_enabled", false).putBoolean("manual_send_enabled", false).apply()
+            autoResume.isChecked = false
             stopService(android.content.Intent(this, ImageMonitorService::class.java))
             stopService(android.content.Intent(this, CameraSessionService::class.java))
             stopService(android.content.Intent(this, VideoRecordingService::class.java))
@@ -277,7 +291,8 @@ class MainActivity : AppCompatActivity() {
                     val normalized = WebControlClient.normalizeBase(base)
                     val deviceToken = WebControlClient.pair(normalized, code)
                     prefs.edit().putString("web_base_url", normalized).putString("web_device_token", deviceToken)
-                        .putBoolean("web_paired", true).putBoolean("remote_session_enabled", true).apply()
+                        .putBoolean("web_paired", true).putBoolean("remote_session_enabled", true)
+                        .putBoolean("auto_resume_remote_session", autoResume.isChecked).apply()
                     runOnUiThread {
                         pairWeb.isEnabled = true
                         webStatus.text = "الموقع: الهاتف مقترن ومتصل بالخدمة"
@@ -293,7 +308,9 @@ class MainActivity : AppCompatActivity() {
         }
         unpairWeb.setOnClickListener {
             prefs.edit().remove("web_device_token").putBoolean("web_paired", false)
-                .putBoolean("remote_session_enabled", false).apply()
+                .putBoolean("remote_session_enabled", false)
+                .putBoolean("auto_resume_remote_session", false).apply()
+            autoResume.isChecked = false
             if (!prefs.getBoolean("sync_enabled", false)) stopService(android.content.Intent(this, ImageMonitorService::class.java))
             stopService(android.content.Intent(this, CameraSessionService::class.java))
             stopService(android.content.Intent(this, VideoRecordingService::class.java))
@@ -303,7 +320,9 @@ class MainActivity : AppCompatActivity() {
             toast("تم فصل الهاتف وإيقاف جلسة التحكم")
         }
         if (prefs.getBoolean("sync_enabled", false) ||
-            (prefs.getBoolean("web_paired", false) && prefs.getBoolean("remote_session_enabled", true))) {
+            (prefs.getBoolean("web_paired", false) &&
+                prefs.getBoolean("remote_session_enabled", false) &&
+                prefs.getBoolean("auto_resume_remote_session", false))) {
             status.text = "الحالة: الخدمات المفعّلة تعمل"
             sessionStatus.text = if (prefs.getBoolean("remote_session_enabled", true) && prefs.getBoolean("web_paired", false)) "جلسة التحكم: نشطة — الإشعار ظاهر" else "جلسة التحكم: متوقفة"
             startMonitorService()

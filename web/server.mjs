@@ -254,6 +254,30 @@ app.post("/api/media/cleanup", requireAuth, async (req, res) => {
   }
   res.json({ ok: failedCount === 0, deletedCount, failedCount });
 });
+app.get("/api/logs", requireAuth, (req, res) => res.json({ items: state.logs.slice(0, 100) }));
+app.delete("/api/logs", requireAuth, async (req, res) => { state.logs = []; commands.length = 0; await saveState(); broadcast({ type: "logs" }); res.json({ ok: true }); });
+app.get("/api/media/:id", requireAuth, async (req, res) => {
+  const item = state.media.find(x => x.id === req.params.id);
+  if (!item) return res.sendStatus(404);
+  res.sendFile(path.join(MEDIA_DIR, item.file));
+});
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, MEDIA_DIR),
+  filename: (_req, file, cb) => cb(null, randomBytes(16).toString("hex") + path.extname(file.originalname).slice(0, 8))
+});
+const upload = multer({ storage, limits: { fileSize: 40 * 1024 * 1024, files: 1 } });
+const backgroundStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, BACKGROUND_DIR),
+  filename: (_req, file, cb) => {
+    const ext = ({ "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" })[file.mimetype];
+    cb(null, randomBytes(16).toString("hex") + ext);
+  }
+});
+const backgroundUpload = multer({
+  storage: backgroundStorage,
+  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => cb(null, ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.mimetype))
+});
 app.get("/api/settings/background", requireAuth, (_req, res) => {
   const file = state.background?.file;
   res.json({ exists: !!file, updatedAt: state.background?.updatedAt || null });
@@ -289,30 +313,7 @@ app.delete("/api/settings/background", requireAuth, async (_req, res) => {
     res.status(500).json({ error: "تعذر إعادة الخلفية الافتراضية" });
   }
 });
-app.get("/api/logs", requireAuth, (req, res) => res.json({ items: state.logs.slice(0, 100) }));
-app.delete("/api/logs", requireAuth, async (req, res) => { state.logs = []; commands.length = 0; await saveState(); broadcast({ type: "logs" }); res.json({ ok: true }); });
-app.get("/api/media/:id", requireAuth, async (req, res) => {
-  const item = state.media.find(x => x.id === req.params.id);
-  if (!item) return res.sendStatus(404);
-  res.sendFile(path.join(MEDIA_DIR, item.file));
-});
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, MEDIA_DIR),
-  filename: (_req, file, cb) => cb(null, randomBytes(16).toString("hex") + path.extname(file.originalname).slice(0, 8))
-});
-const upload = multer({ storage, limits: { fileSize: 40 * 1024 * 1024, files: 1 } });
-const backgroundStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, BACKGROUND_DIR),
-  filename: (_req, file, cb) => {
-    const ext = ({ "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" })[file.mimetype];
-    cb(null, randomBytes(16).toString("hex") + ext);
-  }
-});
-const backgroundUpload = multer({
-  storage: backgroundStorage,
-  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
-  fileFilter: (_req, file, cb) => cb(null, ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.mimetype))
-});
+
 app.post("/api/device/pair-code", requireAuth, (_req, res) => {
   const code = randomBytes(4).toString("hex").toUpperCase();
   pairCodes.set(code, Date.now() + 5 * 60 * 1000);

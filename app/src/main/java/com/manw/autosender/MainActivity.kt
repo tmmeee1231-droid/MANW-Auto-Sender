@@ -678,11 +678,20 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == locationPermissionCode) {
-            val foregroundLocationGranted =
-                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (foregroundLocationGranted) requestBackgroundLocationSetup()
-            else toast("لم يتم منح إذن الموقع؛ لن يعمل أمر /location.")
+            val backgroundPermissionWasRequested = permissions.any {
+                it == Manifest.permission.ACCESS_BACKGROUND_LOCATION
+            }
+            if (backgroundPermissionWasRequested) {
+                val granted = Build.VERSION.SDK_INT < 29 ||
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+                toast(if (granted) "تم تفعيل إذن الموقع طوال الوقت." else "لم يتم تفعيل الموقع طوال الوقت. يمكنك المحاولة لاحقاً من إعدادات MANW.")
+            } else {
+                val foregroundLocationGranted =
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (foregroundLocationGranted) requestBackgroundLocationSetup()
+                else toast("لم يتم منح إذن الموقع؛ لن يعمل أمر /location.")
+            }
         } else if (requestCode == firstMediaPermissionCode) {
             if (hasImagePermission()) toast("تم حفظ إذن الصور. إذن الفيديو متاح حسب اختيارك من نافذة أندرويد.")
             else toast("لم يتم منح إذن الصور؛ يمكنك تفعيله لاحقًا من إعدادات التطبيق.")

@@ -76,6 +76,13 @@ a{color:#ff8295}
 .brand .sigil{animation:securityPulse 2.4s infinite,terminalFlicker 5s infinite}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important}}
 
+
+/* MANW personal hacker identity */
+.identity-card{position:relative;display:flex;align-items:center;justify-content:center;gap:20px;max-width:680px;margin:0 auto 28px;padding:18px 22px;border:1px solid #762235;border-radius:18px;background:linear-gradient(115deg,#08090df2,#210811ed 58%,#09090df2);box-shadow:0 0 34px #ef233c20,inset 0 0 24px #ef233c0b;overflow:hidden;text-align:right}
+.identity-card:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 5px,#ff243a08 6px 7px);pointer-events:none}
+.identity-art{width:104px;min-width:104px;height:112px;filter:drop-shadow(0 0 12px #ef233c66)}
+.identity-copy{position:relative;z-index:1}.identity-kicker{color:#ff526b;font:700 10px ui-monospace,monospace;letter-spacing:2px;margin:0 0 7px}.identity-name{font-size:clamp(20px,4vw,30px);font-weight:900;color:#fff;margin:0;text-shadow:0 0 16px #ef233c8a}.identity-tag{color:#ff526b;font-size:clamp(15px,3vw,21px);font-weight:800;letter-spacing:1px;margin:8px 0 0;text-shadow:0 0 14px #ef233c66}.identity-status{color:#9da0ad;font:10px ui-monospace,monospace;margin:9px 0 0;direction:ltr;text-align:right}
+@media(max-width:480px){.identity-card{gap:12px;padding:14px}.identity-art{width:82px;min-width:82px;height:92px}}
 </style>
 </head>
 <body><div id="securityIntro" class="security-intro" role="dialog" aria-modal="true" aria-labelledby="securityTitle">
@@ -106,6 +113,10 @@ a{color:#ff8295}
 </div>
 <main class="wrap">
 <header class="brand"><div class="sigil">☠</div><h1>𝓜𝓐𝓝𝓦𓄿𝓐𝓗𝓜𝓔𝓓</h1><p>SHADOW CONTROL SYSTEM</p></header>
+<section class="identity-card" aria-label="هوية MANW الشخصية">
+<svg class="identity-art" viewBox="0 0 120 130" role="img" aria-label="رسم هاكر بغطاء رأس أحمر وأسود"><defs><linearGradient id="hoodRed" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff526b"/><stop offset="1" stop-color="#6e071d"/></linearGradient><filter id="hoodGlow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path d="M14 116Q17 83 32 69L25 43Q30 8 60 7Q91 8 96 43L88 69Q104 83 106 116Z" fill="#09090d" stroke="url(#hoodRed)" stroke-width="4"/><path d="M28 52Q32 16 60 16Q88 16 92 52L82 77Q60 65 38 77Z" fill="#180710" stroke="#a51632" stroke-width="2"/><path d="M33 67Q60 51 87 67L79 88Q60 99 41 88Z" fill="#030407" stroke="#7f152b" stroke-width="2"/><path d="M42 72l13-4 5 5 5-5 13 4-7 9H49Z" fill="#ff304e" filter="url(#hoodGlow)"/><path d="M22 104Q60 85 98 104L105 125H15Z" fill="#11131b" stroke="#8c142d" stroke-width="2"/><path d="M9 47 2 39m109 8 7-8M19 18l-8-8m90 8 8-8" stroke="#ff304e" stroke-width="2" opacity=".8"/></svg>
+<div class="identity-copy"><p class="identity-kicker">◈ SYSTEM IDENTITY • AUTHORIZED CREATOR</p><h2 class="identity-name">أحمد مخترق القوانين</h2><p class="identity-tag">𝑴𝑨𝑵𝑾𓄿𝑨𝑯𝑴𝑬𝑫</p><p class="identity-status">ID: AHMED // SYSTEM: MANW // MODE: BLACK-RED</p></div>
+</section>
 <section id="login" class="panel login hidden"><div class="login-art"><span>☠</span> MANW BLACK ACCESS <span>☠</span></div><h2>بوابة الدخول السرية</h2><p class="muted">أدخل كلمة المرور الصحيحة لفتح لوحة التحكم.</p><form id="loginForm"><label for="password">كلمة المرور السرية</label><input id="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="ENTER ACCESS KEY"><button class="wide">☠ فتح النظام ☠</button></form><div id="loginError" class="error"></div></section>
 <section id="dashboard" class="hidden">
 <div class="top"><div class="status"><span id="dot" class="dot"></span><span id="connection">جاري فحص الاتصال…</span></div><div class="actions" style="margin:0"><button id="themeChange" class="secondary">تغيير الخلفية</button><button id="customBackground" class="secondary" type="button">اختيار صورة من الجهاز</button><button id="resetBackground" class="secondary" type="button">استعادة الخلفية</button><input id="backgroundFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><button id="logout" class="secondary">تسجيل الخروج</button></div></div>

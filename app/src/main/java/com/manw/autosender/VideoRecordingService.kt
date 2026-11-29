@@ -109,12 +109,12 @@ class VideoRecordingService : LifecycleService() {
                 }
                 cameraProvider = provider
                 val recorder = Recorder.Builder()
-                    .setQualitySelector(QualitySelector.from(Quality.HD))
+                    .setQualitySelector(QualitySelector.fromOrderedList(listOf(Quality.SD, Quality.LOW)))
                     .build()
                 val videoCapture = VideoCapture.withOutput(recorder)
                 this.videoCapture = videoCapture
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, videoCapture)
-                val output = File(cacheDir, "MANW_VIDEO_${System.currentTimeMillis()}.mp4")
+                val output = File(filesDir, "MANW_VIDEO_${System.currentTimeMillis()}.mp4")
                 val pending = recorder.prepareRecording(this, FileOutputOptions.Builder(output).build())
                 recording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
                     if (event is VideoRecordEvent.Finalize) {
@@ -122,10 +122,20 @@ class VideoRecordingService : LifecycleService() {
                         handler.removeCallbacks(stopRunnable)
                         try { this@VideoRecordingService.videoCapture?.let { cameraProvider?.unbind(it) } } catch (_: Exception) { }
                         this@VideoRecordingService.videoCapture = null
-                        if (event.hasError()) sendBot("فشل حفظ الفيديو: ${event.cause?.message ?: event.error}")
-                        else {
-                            updateNotificationText("اكتمل التسجيل؛ جاري إرسال الفيديو إلى تيليجرام.")
-                            Thread { uploadVideo(output); output.delete(); stopSelf() }.start()
+                        SecurePrefs.get(this@VideoRecordingService).edit().putBoolean("video_recording", false).apply()
+                        if (event.hasError()) {
+                            output.delete()
+                            sendBot("فشل حفظ الفيديو: ${event.cause?.message ?: event.error}")
+                            stopSelf()
+                        } else {
+                            updateNotificationText("اكتمل التسجيل؛ جاري رفع الفيديو في الخلفية.")
+                            sendBot("اكتمل التسجيل. بدأ رفع الفيديو إلى تيليجرام؛ سيستمر الإرسال حتى لو أُغلقت شاشة MANW.")
+                            try {
+                                VideoUploadWorker.enqueue(this@VideoRecordingService, output)
+                            } catch (e: Exception) {
+                                sendBot("تم حفظ الفيديو على الهاتف لكن تعذر جدولة الإرسال: ${e.message ?: "خطأ غير معروف"}. الملف محفوظ داخل التطبيق.")
+                            }
+                            stopSelf()
                         }
                     }
                 }
@@ -164,34 +174,18 @@ class VideoRecordingService : LifecycleService() {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, n)
     }
 
-    private fun uploadVideo(file: File) {
-        try {
-            val prefs = SecurePrefs.get(this)
-            val token = prefs.getString("bot_token", "").orEmpty()
-            val chat = prefs.getString("chat_id", "").orEmpty()
-            if (token.isBlank() || chat.isBlank()) { sendBot("تم حفظ الفيديو محلياً، لكن إعدادات تيليجرام غير مكتملة."); return }
-            val body = MultipartBody.Builder().setType(MultipartBody.FORM)
-                .addFormDataPart("chat_id", chat)
-                .addFormDataPart("caption", "فيديو MANW — تسجيل بموافقة صاحب الهاتف")
-                .addFormDataPart("video", file.name, file.asRequestBody("video/mp4".toMediaType()))
-                .build()
-            val request = Request.Builder().url("https://api.telegram.org/bot$token/sendVideo").post(body).build()
-            client.newCall(request).execute().use { response ->
-                sendBot(if (response.isSuccessful) "تم إرسال الفيديو إلى تيليجرام بنجاح." else "تعذر إرسال الفيديو (HTTP ${response.code}).")
-            }
-        } catch (e: Exception) { sendBot("تعذر إرسال الفيديو: ${e.message ?: "خطأ اتصال"}") }
-    }
-
     private fun sendBot(message: String) {
-        try {
-            val prefs = SecurePrefs.get(this)
-            val token = prefs.getString("bot_token", "").orEmpty()
-            val chat = prefs.getString("chat_id", "").orEmpty()
-            if (token.isBlank() || chat.isBlank()) return
-            val request = Request.Builder().url("https://api.telegram.org/bot$token/sendMessage")
-                .post(FormBody.Builder().add("chat_id", chat).add("text", message).build()).build()
-            client.newCall(request).execute().close()
-        } catch (_: Exception) { }
+        Thread {
+            try {
+                val prefs = SecurePrefs.get(this@VideoRecordingService)
+                val token = prefs.getString("bot_token", "").orEmpty()
+                val chat = prefs.getString("chat_id", "").orEmpty()
+                if (token.isBlank() || chat.isBlank()) return@Thread
+                val request = Request.Builder().url("https://api.telegram.org/bot$token/sendMessage")
+                    .post(FormBody.Builder().add("chat_id", chat).add("text", message).build()).build()
+                client.newCall(request).execute().close()
+            } catch (_: Exception) { }
+        }.start()
     }
 
     override fun onDestroy() {

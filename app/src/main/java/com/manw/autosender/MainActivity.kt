@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private val wallpaperRequestCode = 44
     private val iconRequestCode = 45
     private val firstMediaPermissionCode = 46
+    private val locationPermissionCode = 47
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,7 +119,26 @@ class MainActivity : AppCompatActivity() {
             isChecked = prefs.getBoolean("auto_resume_remote_session", false)
         }
         root.addView(autoResume)
-        root.addView(label("يستأنف هذا الخيار اتصال الموقع ومراقبة الأوامر فقط. الكاميرا والفيديو ومشاركة الشاشة والموقع تحتاج موافقة منفصلة كل مرة.", 13f))
+        root.addView(label("⟦ إعداد الموقع أثناء جلسة المراقبة ⟧", 16f).apply {
+            gravity = android.view.Gravity.CENTER
+            setTextColor(0xFFFF3030.toInt())
+        })
+        root.addView(label("امنح إذن الموقع أثناء الاستخدام أولاً، ثم اختر «السماح طوال الوقت» من إعدادات أندرويد. بعدها يرسل أمر /location موقعاً حديثاً عند طلبك خلال جلسة المراقبة فقط.", 13f))
+        val setupBackgroundLocation = Button(this).apply { text = "إعداد إذن الموقع طوال الوقت" }
+        root.addView(setupBackgroundLocation)
+        setupBackgroundLocation.setOnClickListener {
+            val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!fine && !coarse) {
+                ActivityCompat.requestPermissions(this, arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ), locationPermissionCode)
+            } else {
+                requestBackgroundLocationSetup()
+            }
+        }
+        root.addView(label("يستأنف هذا الخيار اتصال الموقع ومراقبة الأوامر فقط. الكاميرا والفيديو ومشاركة الشاشة تظل خاضعة لموافقات أندرويد.", 13f))
         val resumeSession = Button(this).apply { text = "بدء / استئناف جلسة التحكم" }
         root.addView(resumeSession)
         val stopSession = Button(this).apply { text = "إيقاف جلسة التحكم بالكامل" }
@@ -576,6 +596,35 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 
+    private fun requestBackgroundLocationSetup() {
+        if (Build.VERSION.SDK_INT < 29) {
+            toast("إذن الموقع أثناء الاستخدام يكفي لهذا الإصدار من أندرويد.")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            toast("إذن الموقع طوال الوقت مفعّل. سيُرسل الموقع عند طلب /location خلال جلسة المراقبة.")
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("السماح بالموقع طوال الوقت")
+                .setMessage("لإرسال موقع الهاتف عندما تكون بعيداً، افتح إعدادات أذونات الموقع واختر «السماح طوال الوقت». لن يرسل MANW موقعاً إلا عند طلب /location خلال جلسة مراقبة مفعّلة.")
+                .setNegativeButton("لاحقاً", null)
+                .setPositiveButton("فتح إعدادات التطبيق") { _, _ ->
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.parse("package:$packageName")
+                    })
+                }
+                .show()
+        } else {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                locationPermissionCode
+            )
+        }
+    }
+
     // Request all ordinary runtime permissions together on first launch. Android may still
     // display separate system dialogs for different permission groups.
     private fun permissionsToRequest(): Array<String> {
@@ -628,7 +677,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == firstMediaPermissionCode) {
+        if (requestCode == locationPermissionCode) {
+            val foregroundLocationGranted =
+                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (foregroundLocationGranted) requestBackgroundLocationSetup()
+            else toast("لم يتم منح إذن الموقع؛ لن يعمل أمر /location.")
+        } else if (requestCode == firstMediaPermissionCode) {
             if (hasImagePermission()) toast("تم حفظ إذن الصور. إذن الفيديو متاح حسب اختيارك من نافذة أندرويد.")
             else toast("لم يتم منح إذن الصور؛ يمكنك تفعيله لاحقًا من إعدادات التطبيق.")
         } else if (requestCode == volumeRequestCode) {

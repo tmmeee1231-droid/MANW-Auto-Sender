@@ -323,7 +323,7 @@ class CameraSessionService : Service(), LifecycleOwner {
         val highlightRatio = highlightCount.toFloat() / count.toFloat()
         val state = cameraInfo?.exposureState ?: return
         val range = state.exposureCompensationRange
-        if (range.isEmpty) return
+        if (range.lower > range.upper) return
         val current = state.exposureCompensationIndex
         val target = when {
             highlightRatio >= 0.08f || averageLuma >= 190L -> (current - 1).coerceAtLeast(range.lower)

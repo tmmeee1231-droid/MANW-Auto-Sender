@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraControl
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -71,6 +72,8 @@ class CameraSessionService : Service(), LifecycleOwner {
     @Volatile private var imageCapture: ImageCapture? = null
     @Volatile private var useFrontCamera = false
     @Volatile private var cameraControl: CameraControl? = null
+    @Volatile private var cameraInfo: CameraInfo? = null
+    @Volatile private var lastExposureAdjustAt = 0L
     private val analysisExecutor = Executors.newSingleThreadExecutor()
     private val progressExecutor = Executors.newSingleThreadExecutor()
     private val analyzing = AtomicBoolean(false)
@@ -144,8 +147,9 @@ class CameraSessionService : Service(), LifecycleOwner {
             try {
                 val provider = future.get()
                 val capture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .setJpegQuality(88)
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                    .setJpegQuality(95)
+                    .setFlashMode(ImageCapture.FLASH_MODE_OFF)
                     .build()
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -155,6 +159,7 @@ class CameraSessionService : Service(), LifecycleOwner {
                 val selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 val camera = provider.bindToLifecycle(this, selector, capture, analysis)
                 cameraControl = camera.cameraControl
+                cameraInfo = camera.cameraInfo
                 imageCapture = capture
                 connectLiveStream()
                 SecurePrefs.get(this).edit().putBoolean("camera_active", true).apply()
@@ -231,6 +236,7 @@ class CameraSessionService : Service(), LifecycleOwner {
      */
     private fun analyzeForTextAndFocus(proxy: ImageProxy) {
         publishLiveFrame(proxy)
+        adjustExposureFromPreview(proxy)
         val mediaImage = proxy.image
         if (mediaImage == null || !analyzing.compareAndSet(false, true)) {
             proxy.close()
@@ -280,6 +286,52 @@ class CameraSessionService : Service(), LifecycleOwner {
             }
     }
 
+    /**
+     * Sample preview brightness and gently lower exposure when highlights are blown out.
+     * This can preserve bright-scene detail, but cannot remove a physical lens reflection.
+     */
+    private fun adjustExposureFromPreview(proxy: ImageProxy) {
+        val now = System.currentTimeMillis()
+        if (now - lastExposureAdjustAt < 1500L) return
+        val plane = proxy.planes.firstOrNull() ?: return
+        val buffer = plane.buffer
+        val rowStride = plane.rowStride
+        val pixelStride = plane.pixelStride
+        val width = proxy.width
+        val height = proxy.height
+        if (width <= 0 || height <= 0 || pixelStride <= 0) return
+        val stepX = (width / 32).coerceAtLeast(1)
+        val stepY = (height / 24).coerceAtLeast(1)
+        var sum = 0L
+        var count = 0
+        try {
+            for (y in 0 until height step stepY) {
+                for (x in 0 until width step stepX) {
+                    val index = y * rowStride + x * pixelStride
+                    if (index < buffer.limit()) {
+                        sum += (buffer.get(index).toInt() and 0xFF)
+                        count++
+                    }
+                }
+            }
+        } catch (_: Exception) { return }
+        if (count == 0) return
+        val averageLuma = sum / count
+        val state = cameraInfo?.exposureState ?: return
+        val range = state.exposureCompensationRange
+        if (range.isEmpty) return
+        val current = state.exposureCompensationIndex
+        val target = when {
+            averageLuma >= 190L -> (current - 1).coerceAtLeast(range.lower)
+            averageLuma <= 55L -> (current + 1).coerceAtMost(range.upper)
+            else -> current
+        }
+        if (target != current) {
+            lastExposureAdjustAt = now
+            try { cameraControl?.setExposureCompensationIndex(target) } catch (_: Exception) { }
+        }
+    }
+
     private fun focusCenter() {
         try {
             val factory = SurfaceOrientedMeteringPointFactory(1f, 1f)
@@ -304,8 +356,8 @@ class CameraSessionService : Service(), LifecycleOwner {
         sending = true
         updateNotification("جاري التقاط الصورة وإرسالها إلى تيليجرام…")
         val original = File(cacheDir, "MANW_REMOTE_" + System.currentTimeMillis() + ".jpg")
-        // Keep the text-detection autofocus already metered from the live preview.
-        // Do not refocus the empty frame center here; that would undo focus on the detected text.
+        // Meter focus and exposure on the current scene before capture.
+        focusCenter()
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             capture.takePicture(OutputFileOptions.Builder(original).build(),
             ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
@@ -345,7 +397,7 @@ class CameraSessionService : Service(), LifecycleOwner {
                     updateNotification("جلسة الكاميرا نشطة. أرسل /capture لإعادة المحاولة.")
                 }
             })
-        }, 150L)
+        }, 350L)
     }
 
     private fun uploadPhoto(file: File, caption: String): Pair<Boolean, String> {
@@ -503,6 +555,7 @@ class CameraSessionService : Service(), LifecycleOwner {
         try { ProcessCameraProvider.getInstance(this).get().unbindAll() } catch (_: Exception) { }
         imageCapture = null
         cameraControl = null
+        cameraInfo = null
         SecurePrefs.get(this).edit().putBoolean("camera_active", false).apply()
         analysisExecutor.shutdown()
         progressExecutor.shutdown()

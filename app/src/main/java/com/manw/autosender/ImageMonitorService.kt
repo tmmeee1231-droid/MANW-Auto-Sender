@@ -10,6 +10,9 @@ import android.content.ComponentName
 import android.content.pm.ServiceInfo
 import android.database.ContentObserver
 import android.net.Uri
+import android.location.Location
+import android.location.LocationManager
+import android.os.CancellationSignal
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -37,7 +40,7 @@ class ImageMonitorService : Service() {
         private const val COMMAND_CHANNEL_ID = "manw_bot_commands"
         private const val NOTIFICATION_ID = 3107
         private const val CAMERA_NOTIFICATION_ID = 3110
-        private const val DEBOUNCE_MS = 800L
+        private const val DEBOUNCE_MS = 250L
         private val botClient = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -137,7 +140,7 @@ class ImageMonitorService : Service() {
                             sendBotMessage(token, allowedChat, "أهلاً بك في MANW. استخدم /help لعرض الأوامر المتاحة.")
                         }
                         "/help" -> {
-                            sendBotMessage(token, allowedChat, "أوامر MANW المتاحة:\n/start — بدء البوت\n/help — المساعدة\n/status — حالة المزامنة\n/battery — البطارية\n/device — معلومات الجهاز\n/storage — مساحة التخزين\n/network — حالة الإنترنت\n/flash — تشغيل/إيقاف الفلاش\n/vibrate — اهتزاز الهاتف\n/ring — تنبيه صوتي\n/volume — مستوى الصوت\n/brightness — سطوع الشاشة\n/apps — التطبيقات الظاهرة في المشغّل\n/gallery — عدد الصور والفيديوهات\n/notifications — حالة إذن الإشعارات\n/screen — طلب مشاركة الشاشة بموافقة الهاتف\n/screenshot — التقاط لقطة شاشة واحدة بعد موافقة أندرويد\n/record — حالة ميزة التسجيل\n\nأوامر الكاميرا كما هي: /camera /capture /stopcamera /send\n/video_start 30 — طلب تسجيل فيديو بعد موافقة الهاتف (5 إلى 300 ثانية)\n/video_stop — إيقاف الفيديو وإرساله\n/video_status — حالة الفيديو\n/location — طلب إرسال الموقع مرة واحدة بموافقة الهاتف\n/delete_all_photos — طلب حذف الصور مع تأكيد أندرويد")
+                            sendBotMessage(token, allowedChat, "أوامر MANW المتاحة:\n/start — بدء البوت\n/help — المساعدة\n/status — حالة المزامنة\n/battery — البطارية\n/device — معلومات الجهاز\n/storage — مساحة التخزين\n/network — حالة الإنترنت\n/flash — تشغيل/إيقاف الفلاش\n/vibrate — اهتزاز الهاتف\n/ring — تنبيه صوتي\n/volume — مستوى الصوت\n/brightness — سطوع الشاشة\n/apps — التطبيقات الظاهرة في المشغّل\n/gallery — عدد الصور والفيديوهات\n/notifications — حالة إذن الإشعارات\n/screen — طلب مشاركة الشاشة بموافقة الهاتف\n/screenshot — التقاط لقطة شاشة واحدة بعد موافقة أندرويد\n/record — حالة ميزة التسجيل\n\nأوامر الكاميرا كما هي: /camera /capture /stopcamera /send\n/video_start 30 — طلب تسجيل فيديو بعد موافقة الهاتف (5 إلى 300 ثانية)\n/video_stop — إيقاف الفيديو وإرساله\n/video_status — حالة الفيديو\n/location — إرسال موقع حديث عند الطلب بعد تفعيل إذن الموقع طوال الوقت\n/delete_all_photos — طلب حذف الصور مع تأكيد أندرويد")
                         }
                         "/battery" -> {
                             val batteryManager = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
@@ -206,8 +209,11 @@ class ImageMonitorService : Service() {
                             sendBotMessage(token, allowedChat, if (active) "تسجيل الفيديو نشط بموافقتك منذ $elapsed ثانية." else "لا يوجد تسجيل فيديو نشط.")
                         }
                         "/location" -> {
-                            showLocationRequestNotification()
-                            sendBotMessage(token, allowedChat, "وصل طلب الموقع. افتح إشعار MANW ووافق على إرسال موقع واحد من شاشة الهاتف. لا يوجد تتبع مستمر.")
+                            if (!prefs.getBoolean("remote_session_enabled", false) && !prefs.getBoolean("sync_enabled", false)) {
+                                sendBotMessage(token, allowedChat, "جلسة المراقبة متوقفة. افتح MANW وابدأ الجلسة أولاً.")
+                            } else {
+                                requestLocationForTelegram(token, allowedChat)
+                            }
                         }
                         "/delete_all_photos" -> {
                             showDeletePhotosRequestNotification()
@@ -233,6 +239,74 @@ class ImageMonitorService : Service() {
         } catch (_: Exception) {
             // Keep the foreground monitor alive; the next long-poll retries automatically.
         }
+    }
+
+    private fun requestLocationForTelegram(token: String, chatId: String) {
+        val fineGranted = androidx.core.content.ContextCompat.checkSelfPermission(
+            this, android.Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val coarseGranted = androidx.core.content.ContextCompat.checkSelfPermission(
+            this, android.Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val backgroundGranted = Build.VERSION.SDK_INT < 29 ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if ((!fineGranted && !coarseGranted) || !backgroundGranted) {
+            showLocationRequestNotification()
+            sendBotMessage(token, chatId, "الموقع لم يُفعّل في الخلفية بعد. افتح MANW > إعداد إذن الموقع طوال الوقت، وامنح «السماح طوال الوقت» من إعدادات أندرويد. لن يعمل الطلب عن بُعد قبل إكمال ذلك.")
+            return
+        }
+        try {
+            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+            val provider = if (fineGranted && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                LocationManager.GPS_PROVIDER
+            } else {
+                LocationManager.NETWORK_PROVIDER
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                manager.getCurrentLocation(provider, CancellationSignal(), androidx.core.content.ContextCompat.getMainExecutor(this)) { location ->
+                    val result = location ?: try {
+                        manager.getLastKnownLocation(provider)
+                            ?: manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                            ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                    } catch (_: SecurityException) { null }
+                    if (result != null) publishRequestedLocation(result, token, chatId)
+                    else sendBotMessage(token, chatId, "تعذر تحديد الموقع الآن. تأكد من تشغيل خدمات الموقع GPS ثم أعد /location.")
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val location = manager.getLastKnownLocation(provider)
+                    ?: manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                    ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                if (location != null) publishRequestedLocation(location, token, chatId)
+                else sendBotMessage(token, chatId, "لم يتوفر موقع محفوظ على هذا الجهاز. افتح MANW وحدّث إذن الموقع ثم أعد المحاولة.")
+            }
+        } catch (_: SecurityException) {
+            sendBotMessage(token, chatId, "أندرويد رفض الوصول للموقع. راجع إذن الموقع طوال الوقت من إعدادات MANW.")
+        } catch (e: Exception) {
+            sendBotMessage(token, chatId, "تعذر تحديد الموقع: " + (e.message ?: "خطأ غير معروف"))
+        }
+    }
+
+    private fun publishRequestedLocation(location: Location, token: String, chatId: String) {
+        Thread {
+            val ageSeconds = ((System.currentTimeMillis() - location.time).coerceAtLeast(0L) / 1000L)
+            val maps = "https://maps.google.com/?q=${location.latitude},${location.longitude}"
+            val freshness = if (ageSeconds <= 60L) "حديث" else "آخر موقع محفوظ — قد يكون قديماً"
+            val message = "📍 موقع الهاتف بناءً على طلبك خلال جلسة MANW: $freshness\n$maps\nالدقة التقريبية: ${location.accuracy.toInt()} متر\nعمر القراءة: $ageSeconds ثانية"
+            sendBotMessage(token, chatId, message)
+            val prefs = SecurePrefs.get(applicationContext)
+            val base = prefs.getString("web_base_url", "").orEmpty()
+            val deviceToken = prefs.getString("web_device_token", "").orEmpty()
+            if (prefs.getBoolean("web_paired", false) && base.isNotBlank() && deviceToken.isNotBlank()) {
+                try {
+                    WebControlClient.publishLocation(base, deviceToken, location.latitude, location.longitude, location.accuracy, location.time)
+                } catch (_: Exception) {
+                    sendBotMessage(token, chatId, "تم إرسال الموقع إلى تيليجرام، لكن تعذر تحديث لوحة MANW.")
+                }
+            }
+        }.start()
     }
 
     private fun storageSummary(): String {

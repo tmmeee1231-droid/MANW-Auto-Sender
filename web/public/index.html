@@ -38,6 +38,44 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.08;ba
 @keyframes cursorBlink{50%{opacity:0}}
 @keyframes scanDrift{to{transform:translateY(24px)}}
 @media(prefers-reduced-motion:reduce){.security-art,.security-frame:after{animation:none}.security-typed:after{animation:none}}
+
+/* MANW Arabic black-terminal visual layer */
+:root{--red:#ff2348;--bg:#030406;--panel:#0b0d12;--line:#4a1523;--muted:#a7a0aa;--white:#f7f1f3}
+body{background:radial-gradient(ellipse at 88% 0%,#5b071b 0,transparent 30%),radial-gradient(ellipse at 4% 85%,#260711 0,transparent 32%),#030406;color:#f7f1f3}
+body:before{opacity:.12;background-image:linear-gradient(#ff234812 1px,transparent 1px),linear-gradient(90deg,#ff234812 1px,transparent 1px);background-size:28px 28px}
+body:after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.12;background:repeating-linear-gradient(0deg,transparent 0 3px,#ff30400c 4px);mix-blend-mode:screen}
+.wrap{position:relative;z-index:1}
+.brand{position:relative}
+.brand:after{content:"〔 نظام مانـو الأسود • وصول مصرح به فقط 〕";display:block;margin:14px auto 0;color:#ff536d;font:700 10px/1.8 ui-monospace,monospace;letter-spacing:1px;text-shadow:0 0 12px #ff1744}
+.brand h1,.section-title,.panel h2,.panel h3{color:#ff526d;text-shadow:0 0 14px #e11d4844}
+.brand p{color:#ff9aa8;letter-spacing:2px}
+.panel{background:linear-gradient(145deg,#111018f2,#07080df5);border:1px solid #511626;box-shadow:0 14px 45px #000b,0 0 20px #e11d4810,inset 0 0 22px #e11d4808;position:relative}
+.panel:before{content:"";position:absolute;top:0;right:18px;width:54px;height:2px;background:#ff2348;box-shadow:0 0 12px #ff2348}
+.section-title{font-family:system-ui,sans-serif;font-weight:800}
+.metric{border-color:#652035}
+.metric small{color:#ff9aaa}
+.metric strong{color:#fff;text-shadow:0 0 14px #ff234855}
+button{border-color:#a51e3a;background:linear-gradient(135deg,#570b1c,#bd1237 60%,#ed2148);box-shadow:0 0 13px #ed214822;color:#fff}
+button.secondary{background:linear-gradient(135deg,#11131a,#21101a);border-color:#612036;color:#ffdce2}
+button.danger{background:linear-gradient(135deg,#21070d,#650d22);border-color:#a51e3a;color:#ff9aaa}
+input,textarea,select{background:#050609;border-color:#542033;color:#fff}
+input:focus,textarea:focus,select:focus{border-color:#ff2348;box-shadow:0 0 0 3px #ff234822,0 0 18px #ff234822}
+.status,.muted{color:#c2b5bd}
+.dot.on{box-shadow:0 0 14px #30d68b,0 0 26px #30d68b55}
+.stream,.media-item,.command-card{border-color:#4a1828;background:#050609;box-shadow:inset 0 0 18px #e11d4809}
+.live{background:#a10d2b;box-shadow:0 0 14px #ff234855}
+.command-code{color:#ff536d;text-shadow:0 0 9px #ff234855}
+.log-row{border-color:#32121d}
+.log-row time{color:#ff8799}
+.foot{color:#ff6178;text-shadow:0 0 12px #ff234833}
+a{color:#ff8295}
+.security-frame,.login{border-color:#ed2348;box-shadow:0 0 55px #e11d4830,inset 0 0 28px #e11d4810}
+.security-kicker,.login-art{color:#ff536d}
+.security-typed{font-family:system-ui,sans-serif;letter-spacing:.2px}
+@keyframes terminalFlicker{0%,100%{opacity:1}48%{opacity:.94}50%{opacity:.82}52%{opacity:1}}
+.brand .sigil{animation:securityPulse 2.4s infinite,terminalFlicker 5s infinite}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important}}
+
 </style>
 </head>
 <body><div id="securityIntro" class="security-intro" role="dialog" aria-modal="true" aria-labelledby="securityTitle">

@@ -71,6 +71,13 @@ try {
 if (!state.media) state.media = [];
 if (!Array.isArray(state.logs)) state.logs = [];
 if (!state.background || typeof state.background !== "object") state.background = null;
+// One-time administrator password rotation, supplied only through Railway's secret environment variables.
+const requestedAdminPassword = process.env.MANW_RESET_ADMIN_PASSWORD;
+if (requestedAdminPassword && requestedAdminPassword.length >= 10 && state.passwordResetMarker !== "manw-black-gate-v1") {
+  state.password = await hashPassword(requestedAdminPassword);
+  state.passwordResetMarker = "manw-black-gate-v1";
+  await saveState();
+}
 
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));

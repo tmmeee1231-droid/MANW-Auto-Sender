@@ -109,7 +109,7 @@ class VideoRecordingService : LifecycleService() {
                 }
                 cameraProvider = provider
                 val recorder = Recorder.Builder()
-                    .setQualitySelector(QualitySelector.from(Quality.SD, androidx.camera.video.FallbackStrategy.lowerQualityOrHigherThan(Quality.LOW)))
+                    .setQualitySelector(QualitySelector.from(Quality.SD))
                     .build()
                 val videoCapture = VideoCapture.withOutput(recorder)
                 this.videoCapture = videoCapture

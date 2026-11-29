@@ -56,7 +56,7 @@ class VideoUploadWorker(context: Context, params: WorkerParameters) : CoroutineW
                 .url("https://api.telegram.org/bot$token/sendMessage")
                 .post(FormBody.Builder().add("chat_id", chat).add("text", text).build())
                 .build()
-            client.newCall(request).execute().close()
+            try { client.newCall(request).execute().close() } catch (_: Exception) { }
         }
     }
 

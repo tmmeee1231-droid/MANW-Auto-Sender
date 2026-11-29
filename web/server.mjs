@@ -18,6 +18,7 @@ const PORT = Number(process.env.PORT || 8080);
 const DATA_DIR = process.env.DATA_DIR || "/data";
 const STATE_FILE = path.join(DATA_DIR, "state.json");
 const MEDIA_DIR = path.join(DATA_DIR, "media");
+const BACKGROUND_DIR = path.join(DATA_DIR, "backgrounds");
 const sessions = new Map();
 const viewers = new Set();
 const deviceSockets = new Set();
@@ -25,6 +26,7 @@ const commands = [];
 let state;
 
 await fs.mkdir(MEDIA_DIR, { recursive: true });
+await fs.mkdir(BACKGROUND_DIR, { recursive: true });
 async function hashPassword(password, salt = randomBytes(16).toString("hex")) {
   const key = await scrypt(password, salt, 64);
   return { salt, hash: Buffer.from(key).toString("hex") };
@@ -68,6 +70,7 @@ try {
 }
 if (!state.media) state.media = [];
 if (!Array.isArray(state.logs)) state.logs = [];
+if (!state.background || typeof state.background !== "object") state.background = null;
 
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
@@ -162,6 +165,62 @@ app.post("/api/device/location", requireDevice, async (req, res) => {
   await saveState(); broadcast({ type: "location" }); res.json({ ok: true });
 });
 app.get("/api/media", requireAuth, (req, res) => res.json({ items: state.media.slice(0, 100) }));
+function safeMediaItem(id) {
+  const item = state.media.find(x => x.id === id);
+  if (!item || typeof item.file !== "string" || path.basename(item.file) !== item.file) return null;
+  return item;
+}
+async function removeGalleryImage(item) {
+  if (!item || typeof item.type !== "string" || !item.type.startsWith("image/")) return false;
+  try {
+    await fs.rm(path.join(MEDIA_DIR, item.file));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  state.media = state.media.filter(x => x.id !== item.id);
+  return true;
+}
+app.get("/api/media/:id/download", requireAuth, (req, res) => {
+  const item = safeMediaItem(req.params.id);
+  if (!item) return res.sendStatus(404);
+  res.download(item.file, item.name || "MANW-image", { root: MEDIA_DIR });
+});
+app.delete("/api/media/:id", requireAuth, async (req, res) => {
+  const item = safeMediaItem(req.params.id);
+  if (!item || !String(item.type || "").startsWith("image/")) return res.status(404).json({ error: "الصورة غير موجودة" });
+  try {
+    await removeGalleryImage(item);
+    await saveState();
+    addLog("تم حذف صورة من معرض الموقع");
+    broadcast({ type: "media" });
+    res.json({ ok: true, deletedCount: 1 });
+  } catch (error) {
+    console.error("Gallery image deletion failed:", error);
+    res.status(500).json({ error: "تعذر حذف الصورة من مساحة تخزين الموقع" });
+  }
+});
+app.post("/api/media/delete-selected", requireAuth, async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids.map(String))].slice(0, 100) : [];
+  if (!ids.length || ids.some(id => id.length > 128)) return res.status(400).json({ error: "حدد صورة واحدة على الأقل" });
+  let deletedCount = 0;
+  const failedIds = [];
+  for (const id of ids) {
+    const item = safeMediaItem(id);
+    if (!item || !String(item.type || "").startsWith("image/")) { failedIds.push(id); continue; }
+    try {
+      if (await removeGalleryImage(item)) deletedCount++;
+    } catch (error) {
+      console.error("Selected gallery image deletion failed:", error);
+      failedIds.push(id);
+    }
+  }
+  await saveState();
+  if (deletedCount) {
+    addLog("تم حذف " + deletedCount + " صورة محددة من معرض الموقع");
+    broadcast({ type: "media" });
+  }
+  res.json({ ok: failedIds.length === 0, deletedCount, failedCount: failedIds.length });
+});
 app.post("/api/media/cleanup", requireAuth, async (req, res) => {
   const days = Number(req.body?.days);
   if (!Number.isInteger(days) || days < 1 || days > 3650) {
@@ -169,27 +228,31 @@ app.post("/api/media/cleanup", requireAuth, async (req, res) => {
   }
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const retained = [];
-  const removed = [];
+  let deletedCount = 0;
+  let failedCount = 0;
   for (const item of state.media) {
     const createdAt = Date.parse(item.createdAt);
-    if (typeof item.type === "string" && item.type.startsWith("image/") &&
-        Number.isFinite(createdAt) && createdAt < cutoff) {
-      const filename = typeof item.file === "string" ? path.basename(item.file) : "";
-      if (filename && filename === item.file) {
-        await fs.rm(path.join(MEDIA_DIR, filename), { force: true });
-      }
-      removed.push(item);
-    } else {
+    const isOldImage = typeof item.type === "string" && item.type.startsWith("image/") &&
+      Number.isFinite(createdAt) && createdAt < cutoff;
+    if (!isOldImage || typeof item.file !== "string" || path.basename(item.file) !== item.file) {
       retained.push(item);
+      continue;
+    }
+    try {
+      await fs.rm(path.join(MEDIA_DIR, item.file));
+      deletedCount++;
+    } catch (error) {
+      if (error.code === "ENOENT") deletedCount++;
+      else { failedCount++; retained.push(item); }
     }
   }
   state.media = retained;
   await saveState();
-  if (removed.length) {
-    addLog("تم حذف " + removed.length + " صورة قديمة من معرض الموقع");
+  if (deletedCount) {
+    addLog("تم حذف " + deletedCount + " صورة قديمة من معرض الموقع");
     broadcast({ type: "media" });
   }
-  res.json({ ok: true, deletedCount: removed.length });
+  res.json({ ok: failedCount === 0, deletedCount, failedCount });
 });
 app.get("/api/logs", requireAuth, (req, res) => res.json({ items: state.logs.slice(0, 100) }));
 app.delete("/api/logs", requireAuth, async (req, res) => { state.logs = []; commands.length = 0; await saveState(); broadcast({ type: "logs" }); res.json({ ok: true }); });
@@ -203,6 +266,54 @@ const storage = multer.diskStorage({
   filename: (_req, file, cb) => cb(null, randomBytes(16).toString("hex") + path.extname(file.originalname).slice(0, 8))
 });
 const upload = multer({ storage, limits: { fileSize: 40 * 1024 * 1024, files: 1 } });
+const backgroundStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, BACKGROUND_DIR),
+  filename: (_req, file, cb) => {
+    const ext = ({ "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" })[file.mimetype];
+    cb(null, randomBytes(16).toString("hex") + ext);
+  }
+});
+const backgroundUpload = multer({
+  storage: backgroundStorage,
+  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => cb(null, ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.mimetype))
+});
+app.get("/api/settings/background", requireAuth, (_req, res) => {
+  const file = state.background?.file;
+  res.json({ exists: !!file, updatedAt: state.background?.updatedAt || null });
+});
+app.get("/api/settings/background/image", requireAuth, (req, res) => {
+  const file = state.background?.file;
+  if (!file || path.basename(file) !== file) return res.sendStatus(404);
+  res.sendFile(file, { root: BACKGROUND_DIR, headers: { "Cache-Control": "private, no-store" } });
+});
+app.post("/api/settings/background", requireAuth, backgroundUpload.single("file"), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "اختار صورة JPG أو PNG أو WEBP أو GIF" });
+  const previous = state.background;
+  state.background = { file: req.file.filename, updatedAt: new Date().toISOString() };
+  try {
+    await saveState();
+    if (previous?.file && path.basename(previous.file) === previous.file) await fs.rm(path.join(BACKGROUND_DIR, previous.file), { force: true });
+    res.json({ ok: true, updatedAt: state.background.updatedAt });
+  } catch (error) {
+    state.background = previous || null;
+    await fs.rm(req.file.path, { force: true }).catch(() => {});
+    res.status(500).json({ error: "تعذر حفظ الخلفية على الخادم" });
+  }
+});
+app.delete("/api/settings/background", requireAuth, async (_req, res) => {
+  const previous = state.background;
+  state.background = null;
+  try {
+    await saveState();
+    if (previous?.file && path.basename(previous.file) === previous.file) await fs.rm(path.join(BACKGROUND_DIR, previous.file), { force: true });
+    res.json({ ok: true });
+  } catch (error) {
+    state.background = previous || null;
+    res.status(500).json({ error: "تعذر إعادة الخلفية الافتراضية" });
+  }
+});
+
 app.post("/api/device/pair-code", requireAuth, (_req, res) => {
   const code = randomBytes(4).toString("hex").toUpperCase();
   pairCodes.set(code, Date.now() + 5 * 60 * 1000);

@@ -304,12 +304,15 @@ class CameraSessionService : Service(), LifecycleOwner {
         val stepY = (height / 24).coerceAtLeast(1)
         var sum = 0L
         var count = 0
+        var highlightCount = 0
         try {
             for (y in 0 until height step stepY) {
                 for (x in 0 until width step stepX) {
                     val index = y * rowStride + x * pixelStride
                     if (index < buffer.limit()) {
-                        sum += (buffer.get(index).toInt() and 0xFF)
+                        val luma = buffer.get(index).toInt() and 0xFF
+                        sum += luma
+                        if (luma >= 235) highlightCount++
                         count++
                     }
                 }
@@ -317,12 +320,13 @@ class CameraSessionService : Service(), LifecycleOwner {
         } catch (_: Exception) { return }
         if (count == 0) return
         val averageLuma = sum / count
+        val highlightRatio = highlightCount.toFloat() / count.toFloat()
         val state = cameraInfo?.exposureState ?: return
         val range = state.exposureCompensationRange
         if (range.isEmpty) return
         val current = state.exposureCompensationIndex
         val target = when {
-            averageLuma >= 190L -> (current - 1).coerceAtLeast(range.lower)
+            highlightRatio >= 0.08f || averageLuma >= 190L -> (current - 1).coerceAtLeast(range.lower)
             averageLuma <= 55L -> (current + 1).coerceAtMost(range.upper)
             else -> current
         }

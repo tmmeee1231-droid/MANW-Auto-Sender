@@ -10,6 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.util.Base64
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -53,7 +56,9 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Visible, user-approved camera session. Started only from CameraActivity while it is visible.
@@ -64,13 +69,19 @@ class CameraSessionService : Service(), LifecycleOwner {
     override val lifecycle: Lifecycle get() = serviceLifecycle
     companion object {
         const val ACTION_START = "com.manw.autosender.CAMERA_SESSION_START"
+        const val ACTION_AUDIO_START = "com.manw.autosender.CAMERA_AUDIO_START"
         const val EXTRA_FRONT_CAMERA = "front_camera"
+        const val EXTRA_AUTO_CAPTURE = "auto_capture"
         private const val CHANNEL_ID = "manw_camera_session"
         private const val NOTIFICATION_ID = 3111
     }
 
     @Volatile private var imageCapture: ImageCapture? = null
     @Volatile private var useFrontCamera = false
+    @Volatile private var autoCaptureAfterStart = false
+    @Volatile private var audioRecord: AudioRecord? = null
+    @Volatile private var audioThread: Thread? = null
+    @Volatile private var audioActive = false
     @Volatile private var cameraControl: CameraControl? = null
     @Volatile private var cameraInfo: CameraInfo? = null
     @Volatile private var lastExposureAdjustAt = 0L
@@ -91,6 +102,7 @@ class CameraSessionService : Service(), LifecycleOwner {
                 ImageMonitorService.ACTION_REMOTE_CAPTURE -> captureAndSend()
                 ImageMonitorService.ACTION_REMOTE_ZOOM -> cameraControl?.setLinearZoom(intent.getFloatExtra("zoom", 0.0f).coerceIn(0f, 1f))
                 ImageMonitorService.ACTION_REMOTE_FOCUS -> focusCenter()
+                ImageMonitorService.ACTION_REMOTE_AUDIO_STOP -> stopAudioCapture()
                 ImageMonitorService.ACTION_REMOTE_STOP -> {
                     stopCamera("تم إيقاف جلسة الكاميرا بأمر من البوت.")
                     stopSelf()
@@ -115,6 +127,7 @@ class CameraSessionService : Service(), LifecycleOwner {
             addAction(ImageMonitorService.ACTION_REMOTE_STOP)
             addAction(ImageMonitorService.ACTION_REMOTE_ZOOM)
             addAction(ImageMonitorService.ACTION_REMOTE_FOCUS)
+            addAction(ImageMonitorService.ACTION_REMOTE_AUDIO_STOP)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(commandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(commandReceiver, filter)
@@ -123,6 +136,11 @@ class CameraSessionService : Service(), LifecycleOwner {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         serviceLifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        if (intent?.action == ACTION_AUDIO_START) {
+            startAudioCapture()
+            return START_STICKY
+        }
+        autoCaptureAfterStart = intent?.getBooleanExtra(EXTRA_AUTO_CAPTURE, false) ?: false
         val requestedFacing = intent?.getBooleanExtra(EXTRA_FRONT_CAMERA, useFrontCamera) ?: useFrontCamera
         if (imageCapture != null && requestedFacing != useFrontCamera) {
             streamSocket?.close(1000, "camera facing changed")
@@ -164,7 +182,11 @@ class CameraSessionService : Service(), LifecycleOwner {
                 connectLiveStream()
                 SecurePrefs.get(this).edit().putBoolean("camera_active", true).apply()
                 updateNotification("جلسة ${if (useFrontCamera) "الكاميرا الأمامية" else "الكاميرا الخلفية"} نشطة بموافقتك. أرسل /capture لالتقاط صورة.")
-                sendStatus("تم تشغيل جلسة الكاميرا في الخلفية بموافقتك. أرسل /capture للتصوير أو /stopcamera للإيقاف.")
+                sendStatus("تم تشغيل جلسة الكاميرا بموافقتك. أرسل /capture للتصوير أو /stopcamera للإيقاف.")
+                if (autoCaptureAfterStart) {
+                    autoCaptureAfterStart = false
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { captureAndSend() }
+                }
             } catch (e: Exception) {
                 sendStatus("تعذر تشغيل الكاميرا: " + (e.message ?: "خطأ غير معروف"))
                 stopSelf()
@@ -187,6 +209,27 @@ class CameraSessionService : Service(), LifecycleOwner {
                     override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
                         streamConnecting.set(false)
                         webSocket.send(JSONObject().put("type", "status").put("cameraActive", true).toString())
+                    }
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        try {
+                            val message = JSONObject(text)
+                            if (message.optString("type") == "remote_command") {
+                                when (val command = message.optString("command")) {
+                                    "capture" -> captureAndSend()
+                                    "camera_stop" -> {
+                                        stopCamera("تم إيقاف جلسة الكاميرا من لوحة MANW.")
+                                        stopSelf()
+                                    }
+                                    "focus_center" -> focusCenter()
+                                    "audio_stop" -> stopAudioCapture()
+                                    else -> if (command.startsWith("zoom:")) {
+                                        command.substringAfter(":").toFloatOrNull()?.let {
+                                            cameraControl?.setLinearZoom(it.coerceIn(0f, 1f))
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (_: Exception) { }
                     }
                     override fun onFailure(webSocket: WebSocket, t: Throwable, response: okhttp3.Response?) {
                         if (streamSocket === webSocket) streamSocket = null
@@ -360,10 +403,9 @@ class CameraSessionService : Service(), LifecycleOwner {
         sending = true
         updateNotification("جاري التقاط الصورة وإرسالها إلى تيليجرام…")
         val original = File(cacheDir, "MANW_REMOTE_" + System.currentTimeMillis() + ".jpg")
-        // Meter focus and exposure on the current scene before capture.
+        // Capture immediately from the active camera stream; continuous AF/AE keeps metering.
         focusCenter()
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            capture.takePicture(OutputFileOptions.Builder(original).build(),
+        capture.takePicture(OutputFileOptions.Builder(original).build(),
             ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                     Thread {
@@ -372,27 +414,49 @@ class CameraSessionService : Service(), LifecycleOwner {
                             ImageClarity.createReadableCopy(original, enhanced)
                             true
                         } catch (_: Exception) { false }
-                        val enhancedResult = if (enhancedReady) uploadPhoto(enhanced, "الصورة المحسّنة تلقائياً — أوضح للقراءة") else Pair(false, "تعذر إنشاء الصورة المحسّنة")
                         val prefs = SecurePrefs.get(this@CameraSessionService)
-                        if (prefs.getBoolean("web_paired", false) && enhancedReady) {
-                            val base = prefs.getString("web_base_url", "").orEmpty()
-                            val deviceToken = prefs.getString("web_device_token", "").orEmpty()
-                            try {
-                                WebControlClient.upload(base, deviceToken, enhanced, "MANW_CLEAR_" + enhanced.name)
-                            } catch (_: Exception) { }
+                        val siteEnabled = prefs.getBoolean("web_paired", false) && enhancedReady
+                        val botResult = AtomicReference(Pair(false, "تعذر تجهيز الصورة"))
+                        val siteResult = AtomicBoolean(!siteEnabled)
+                        val uploads = CountDownLatch(if (siteEnabled) 2 else 1)
+                        if (enhancedReady) {
+                            Thread {
+                                try { botResult.set(uploadPhoto(enhanced, "الصورة المحسّنة تلقائياً — أوضح للقراءة")) }
+                                finally { uploads.countDown() }
+                            }.start()
+                            if (siteEnabled) {
+                                Thread {
+                                    try {
+                                        val base = prefs.getString("web_base_url", "").orEmpty()
+                                        val deviceToken = prefs.getString("web_device_token", "").orEmpty()
+                                        siteResult.set(WebControlClient.upload(base, deviceToken, enhanced, "MANW_CLEAR_" + enhanced.name))
+                                    } catch (_: Exception) { siteResult.set(false) }
+                                    finally { uploads.countDown() }
+                                }.start()
+                            }
+                        } else {
+                            botResult.set(Pair(false, "تعذر إنشاء الصورة المحسّنة"))
+                            uploads.countDown()
                         }
+                        try { uploads.await(90, TimeUnit.SECONDS) } catch (_: InterruptedException) { }
                         val recognized = if (enhancedReady) try { extractReadableText(enhanced) } catch (_: Exception) { "" } else ""
                         if (recognized.isNotBlank()) sendRecognizedText(recognized)
-                        if (enhancedReady && enhancedResult.first) {
+                        val botOk = botResult.get().first
+                        val siteOk = siteResult.get()
+                        if (enhancedReady && botOk && siteOk) {
                             original.delete()
                             enhanced.delete()
-                            sendStatus("تم تحسين الصورة وإرسال النسخة المحسّنة فقط." +
-                                if (recognized.isNotBlank()) " وتم استخراج النص." else " لم يتم العثور على نص واضح.")
+                            sendStatus("تم تحسين الصورة وحفظها على البوت والموقع بنجاح." +
+                                if (recognized.isNotBlank()) " وتم استخراج النص." else "")
                         } else {
-                            sendStatus("تم التقاط الصورة لكن تعذر إرسال النسخة المحسّنة. " + enhancedResult.second)
+                            val failures = buildList {
+                                if (!botOk) add("تعذر إرسالها إلى البوت")
+                                if (!siteOk) add("تعذر حفظها على الموقع")
+                            }.joinToString(" و ")
+                            sendStatus("تم التقاط الصورة. " + failures + ". احتفظ MANW بالنسخة المحلية للمحاولة التالية.")
                         }
                         sending = false
-                        updateNotification("جلسة الكاميرا نشطة. أرسل /capture للتصوير أو /stopcamera للإيقاف.")
+                        updateNotification(if (audioActive) "الكاميرا والميكروفون نشطان بموافقتك." else "جلسة الكاميرا نشطة. أرسل /capture للتصوير أو /stopcamera للإيقاف.")
                     }.start()
                 }
                 override fun onError(exception: ImageCaptureException) {
@@ -401,7 +465,84 @@ class CameraSessionService : Service(), LifecycleOwner {
                     updateNotification("جلسة الكاميرا نشطة. أرسل /capture لإعادة المحاولة.")
                 }
             })
-        }, 350L)
+    }
+
+
+    private fun startAudioCapture() {
+        if (audioActive) return
+        if (!SecurePrefs.get(this).getBoolean("camera_active", false) || streamSocket == null) {
+            sendStatus("لا يمكن تشغيل الصوت: ابدأ جلسة الكاميرا واربط الموقع أولاً.")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            sendStatus("لم يبدأ الميكروفون؛ إذن أندرويد غير ممنوح.")
+            return
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ServiceCompat.startForeground(
+                    this, NOTIFICATION_ID,
+                    buildNotification("الميكروفون والكاميرا يعملان بعد موافقتك. أوقف الصوت من لوحة MANW أو الهاتف."),
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            }
+            val sampleRate = 16000
+            val minBuffer = AudioRecord.getMinBufferSize(
+                sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+            )
+            if (minBuffer <= 0) throw IllegalStateException("إعدادات تسجيل الصوت غير مدعومة")
+            val recorder = AudioRecord(
+                MediaRecorder.AudioSource.MIC, sampleRate,
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                maxOf(minBuffer, sampleRate / 5)
+            )
+            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                recorder.release()
+                throw IllegalStateException("تعذر تهيئة الميكروفون")
+            }
+            audioRecord = recorder
+            recorder.startRecording()
+            audioActive = true
+            streamSocket?.send(JSONObject().put("type", "audio_status").put("active", true).toString())
+            updateNotification("الميكروفون والكاميرا يعملان بموافقتك. أوقف الصوت من لوحة MANW.")
+            audioThread = Thread {
+                val buffer = ByteArray(3200) // 100 ms of mono 16 kHz PCM16
+                while (audioActive && !Thread.currentThread().isInterrupted) {
+                    val count = try { recorder.read(buffer, 0, buffer.size) } catch (_: Exception) { -1 }
+                    if (count > 0) {
+                        val socket = streamSocket
+                        if (socket != null && socket.queueSize() < 256L * 1024L) {
+                            val encoded = Base64.encodeToString(buffer.copyOf(count), Base64.NO_WRAP)
+                            socket.send(JSONObject().put("type", "audio_frame").put("pcm", encoded).toString())
+                        }
+                    } else if (count < 0) break
+                }
+            }.apply { name = "MANW-Audio-Stream"; isDaemon = true; start() }
+            sendStatus("بدأ بث الصوت المباشر بعد موافقتك. أوقفه من الموقع أو أرسل /audio_stop.")
+        } catch (e: Exception) {
+            stopAudioCapture()
+            sendStatus("تعذر تشغيل بث الصوت: " + (e.message ?: "خطأ"))
+        }
+    }
+
+    private fun stopAudioCapture() {
+        audioActive = false
+        val recorder = audioRecord
+        audioRecord = null
+        try { recorder?.stop() } catch (_: Exception) { }
+        try { recorder?.release() } catch (_: Exception) { }
+        audioThread?.interrupt()
+        audioThread = null
+        streamSocket?.send(JSONObject().put("type", "audio_status").put("active", false).toString())
+        if (Build.VERSION.SDK_INT >= 29 && imageCapture != null) {
+            try {
+                ServiceCompat.startForeground(
+                    this, NOTIFICATION_ID, buildNotification("جلسة الكاميرا نشطة بموافقتك. أرسل /capture للتصوير."),
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                )
+            } catch (_: Exception) { }
+        }
     }
 
     private fun uploadPhoto(file: File, caption: String): Pair<Boolean, String> {
@@ -522,6 +663,7 @@ class CameraSessionService : Service(), LifecycleOwner {
     }
 
     private fun stopCamera(message: String) {
+        stopAudioCapture()
         streamSocket?.close(1000, "camera stopped")
         streamSocket = null
         ProcessCameraProvider.getInstance(this).get().unbindAll()
@@ -554,6 +696,7 @@ class CameraSessionService : Service(), LifecycleOwner {
     }
 
     override fun onDestroy() {
+        stopAudioCapture()
         streamSocket?.close(1000, "service stopped")
         streamSocket = null
         try { ProcessCameraProvider.getInstance(this).get().unbindAll() } catch (_: Exception) { }

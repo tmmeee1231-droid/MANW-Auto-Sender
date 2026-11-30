@@ -66,7 +66,7 @@ class CameraActivity : AppCompatActivity() {
                 else -> "موافقة وبدء جلسة الكاميرا الخلفية"
             }
         }
-        val cancelButton = Button(this).apply { text = "رفض الطلب" }
+        val cancelButton = Button(this).apply { text = if (audioRequest) "رفض تشغيل الميكروفون" else "رفض طلب الكاميرا" }
         root.addView(statusLabel)
         root.addView(startButton)
         root.addView(cancelButton)

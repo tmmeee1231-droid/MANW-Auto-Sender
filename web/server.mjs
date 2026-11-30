@@ -386,7 +386,7 @@ app.post("/api/control", requireAuth, (req, res) => {
     payload.message = message;
   }
   const queuedCommand = command === "zoom" ? "zoom:" + payload.value : command;
-  const realtimeCommands = new Set(["capture", "camera_stop", "focus_center", "zoom", "audio_stop", "location_stop", "session_stop"]);
+  const realtimeCommands = new Set(["capture", "camera_stop", "focus_center", "zoom", "audio_stop", "session_stop"]);
   let delivered = false;
   if (realtimeCommands.has(command)) {
     const message = JSON.stringify({ type: "remote_command", command: queuedCommand });

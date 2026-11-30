@@ -493,7 +493,7 @@ class ImageMonitorService : Service() {
                 caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
                 else -> "اتصال آخر"
             }
-            val signal = caps?.signalStrength?.takeIf { it != Int.MIN_VALUE }
+            val signal = if (Build.VERSION.SDK_INT >= 29) caps?.signalStrength?.takeIf { it != Int.MIN_VALUE } else null
             val startedAt = android.os.SystemClock.elapsedRealtime()
             WebControlClient.heartbeat(
                 base, deviceToken, battery, prefs.getBoolean("camera_active", false), isRemoteAccessibilityEnabled(),

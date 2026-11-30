@@ -355,7 +355,7 @@ app.post("/api/device/media", requireDevice, upload.single("file"), async (req, 
   await saveState(); broadcast({ type: "media", item }); res.json({ ok: true, item });
 });
 app.post("/api/control", requireAuth, (req, res) => {
-  const allowed = new Set(["camera_start", "camera_front_start", "camera_stop", "capture", "capture_front", "capture_back", "focus_center", "zoom", "audio_start", "audio_stop", "record_start", "record_stop", "whatsapp_open", "screen_start", "screen_stop", "accessibility_settings", "location_request"]);
+  const allowed = new Set(["camera_start", "camera_front_start", "camera_stop", "capture", "capture_front", "capture_back", "focus_center", "zoom", "audio_start", "audio_stop", "record_start", "record_stop", "whatsapp_open", "screen_start", "screen_stop", "accessibility_settings", "location_request", "session_stop"]);
   const command = String(req.body?.command || "");
   if (!allowed.has(command)) return res.status(400).json({ error: "أمر غير مدعوم" });
   if (!state.paired) return res.status(409).json({ error: "اربط الهاتف أولاً من التطبيق" });
@@ -373,7 +373,7 @@ app.post("/api/control", requireAuth, (req, res) => {
     payload.message = message;
   }
   const queuedCommand = command === "zoom" ? "zoom:" + payload.value : command;
-  const realtimeCommands = new Set(["capture", "camera_stop", "focus_center", "zoom", "audio_stop"]);
+  const realtimeCommands = new Set(["capture", "camera_stop", "focus_center", "zoom", "audio_stop", "session_stop"]);
   let delivered = false;
   if (realtimeCommands.has(command)) {
     const message = JSON.stringify({ type: "remote_command", command: queuedCommand });

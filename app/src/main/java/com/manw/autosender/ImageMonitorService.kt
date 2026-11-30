@@ -491,6 +491,13 @@ class ImageMonitorService : Service() {
                     "screen_start" -> showScreenShareRequestNotification()
                     "accessibility_settings" -> showAccessibilitySettingsNotification()
                     "screen_stop" -> stopService(Intent(this, ScreenShareService::class.java))
+                    "session_stop" -> {
+                        prefs.edit().putBoolean("remote_session_enabled", false).apply()
+                        sendBroadcast(Intent(ACTION_REMOTE_AUDIO_STOP).setPackage(packageName))
+                        sendBroadcast(Intent(ACTION_REMOTE_STOP).setPackage(packageName))
+                        stopService(Intent(this, ScreenShareService::class.java))
+                        if (!prefs.getBoolean("sync_enabled", false)) stopSelf()
+                    }
                     "capture" -> sendBroadcast(Intent(ACTION_REMOTE_CAPTURE).setPackage(packageName))
                     "capture_front" -> requestCameraSession(front = true, autoCapture = true)
                     "capture_back" -> requestCameraSession(front = false, autoCapture = true)

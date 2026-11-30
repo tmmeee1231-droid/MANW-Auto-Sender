@@ -619,13 +619,13 @@ class ImageMonitorService : Service() {
     }
 
     private fun showLocationRequestNotification() {
-        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val intent = Intent(this, LocationConsentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(this, 3123, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
         val notification = NotificationCompat.Builder(this, COMMAND_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle("MANW — إعداد إذن الموقع")
-            .setContentText("افتح MANW وفعّل إذن الموقع طوال الوقت لإرسال الموقع عند طلبك.")
+            .setContentText("افتح الطلب واختر إرسال مرة واحدة أو مشاركة الموقع المباشرة.")
             .setContentIntent(pending).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build()
         try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(3123, notification) }
         catch (_: SecurityException) { }

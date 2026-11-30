@@ -14,20 +14,31 @@ class ScreenShareActivity : AppCompatActivity() {
     companion object { const val EXTRA_SCREENSHOT_ONLY = "screenshot_only" }
     private val request = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            CrashDiagnostics.recordStage(this, "وصلت موافقة أندرويد إلى ScreenShareActivity")
             val start = Intent(this, ScreenShareService::class.java)
                 .setAction(ScreenShareService.ACTION_START)
                 .putExtra(ScreenShareService.EXTRA_RESULT_CODE, result.resultCode)
                 .putExtra(ScreenShareService.EXTRA_RESULT_DATA, result.data)
                 .putExtra(ScreenShareService.EXTRA_SCREENSHOT_ONLY, intent.getBooleanExtra(EXTRA_SCREENSHOT_ONLY, false))
-            ContextCompat.startForegroundService(this, start)
-            finish()
+            try {
+                CrashDiagnostics.recordStage(this, "قبل تشغيل ScreenShareService")
+                ContextCompat.startForegroundService(this, start)
+                CrashDiagnostics.recordStage(this, "تم إرسال طلب تشغيل ScreenShareService")
+                status.text = "تم استلام موافقة أندرويد. جارٍ تشغيل مشاركة الشاشة..."
+                finish()
+            } catch (e: Exception) {
+                CrashDiagnostics.recordStage(this, "استثناء عند تشغيل الخدمة: ${e.javaClass.simpleName}: ${e.message}")
+                status.text = "تعذر تشغيل مشاركة الشاشة: ${e.javaClass.simpleName}: ${e.message ?: "خطأ غير معروف"}"
+            }
         } else {
+            CrashDiagnostics.recordStage(this, "لم تتم الموافقة على مشاركة الشاشة")
             status.text = "تم رفض مشاركة الشاشة. لم يتم بث أي محتوى."
         }
     }
     private lateinit var status: TextView
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashDiagnostics.recordStage(this, "تم فتح شاشة طلب مشاركة الشاشة")
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(28, 32, 28, 24)

@@ -270,21 +270,23 @@ class CameraSessionService : Service(), LifecycleOwner {
 
     private fun publishLiveFrame(proxy: ImageProxy) {
         val now = System.currentTimeMillis()
-        if (now - lastStreamFrameAt < 400L) return
+        if (now - lastStreamFrameAt < 350L) return
         lastStreamFrameAt = now
         var bitmap: Bitmap? = null
         try {
             if (streamSocket == null) connectLiveStream()
             val socket = streamSocket ?: return
+            val queuedBytes = socket.queueSize()
+            if (queuedBytes > 512L * 1024L) return
             bitmap = proxy.toBitmap()
-            if (socket.queueSize() > 512L * 1024L) return
-            val maxWidth = 640
+            val maxWidth = if (queuedBytes > 180L * 1024L) 480 else 640
+            val quality = if (queuedBytes > 180L * 1024L) 40 else 52
             val scaled = if (bitmap.width > maxWidth) {
                 val height = (bitmap.height * (maxWidth.toFloat() / bitmap.width)).toInt().coerceAtLeast(1)
                 Bitmap.createScaledBitmap(bitmap, maxWidth, height, true)
             } else bitmap
             val output = java.io.ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, 48, output)
+            scaled.compress(Bitmap.CompressFormat.JPEG, quality, output)
             if (scaled !== bitmap) scaled.recycle()
             val payload = JSONObject().put("type", "frame")
                 .put("jpeg", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)).toString()
@@ -433,38 +435,46 @@ class CameraSessionService : Service(), LifecycleOwner {
             ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                     Thread {
+                        val prefs = SecurePrefs.get(this@CameraSessionService)
+                        val siteEnabled = prefs.getBoolean("web_paired", false)
+                        val siteResult = AtomicBoolean(!siteEnabled)
+                        val siteUploads = CountDownLatch(if (siteEnabled) 1 else 0)
+                        // Publish a low-data copy to the website immediately; do not wait for OCR/enhancement or Telegram.
+                        if (siteEnabled) {
+                            Thread {
+                                var webCopy: File? = null
+                                try {
+                                    val base = prefs.getString("web_base_url", "").orEmpty()
+                                    val deviceToken = prefs.getString("web_device_token", "").orEmpty()
+                                    val uploadFile = WeakNetworkImage.compress(original, cacheDir)
+                                    webCopy = uploadFile
+                                    siteResult.set(WebControlClient.upload(base, deviceToken, uploadFile, "MANW_FAST_" + uploadFile.name))
+                                } catch (_: Exception) { siteResult.set(false) }
+                                finally {
+                                    if (webCopy != null && webCopy != original) webCopy.delete()
+                                    siteUploads.countDown()
+                                }
+                            }.start()
+                        }
                         val enhanced = File(cacheDir, "MANW_CLEAR_" + System.currentTimeMillis() + ".jpg")
                         val enhancedReady = try {
                             ImageClarity.createReadableCopy(original, enhanced)
                             true
                         } catch (_: Exception) { false }
-                        val prefs = SecurePrefs.get(this@CameraSessionService)
-                        val siteEnabled = prefs.getBoolean("web_paired", false) && enhancedReady
                         val botResult = AtomicReference(Pair(false, "تعذر تجهيز الصورة"))
-                        val siteResult = AtomicBoolean(!siteEnabled)
-                        val uploads = CountDownLatch(if (siteEnabled) 2 else 1)
+                        val uploads = CountDownLatch(1)
                         if (enhancedReady) {
                             Thread {
                                 try { botResult.set(uploadPhoto(enhanced, "الصورة المحسّنة تلقائياً — أوضح للقراءة")) }
                                 finally { uploads.countDown() }
                             }.start()
-                            if (siteEnabled) {
-                                Thread {
-                                    try {
-                                        val base = prefs.getString("web_base_url", "").orEmpty()
-                                        val deviceToken = prefs.getString("web_device_token", "").orEmpty()
-                                        siteResult.set(WebControlClient.upload(base, deviceToken, enhanced, "MANW_CLEAR_" + enhanced.name))
-                                    } catch (_: Exception) { siteResult.set(false) }
-                                    finally { uploads.countDown() }
-                                }.start()
-                            }
                         } else {
                             Thread {
                                 try { botResult.set(uploadPhoto(original, "الصورة الأصلية — تعذر إنشاء النسخة المحسّنة")) }
                                 finally { uploads.countDown() }
                             }.start()
                         }
-                        try { uploads.await(120, TimeUnit.SECONDS) } catch (_: InterruptedException) { }
+                        try { uploads.await(120, TimeUnit.SECONDS); siteUploads.await(120, TimeUnit.SECONDS) } catch (_: InterruptedException) { }
                         val recognized = if (enhancedReady) try { extractReadableText(enhanced) } catch (_: Exception) { "" } else ""
                         if (recognized.isNotBlank()) sendRecognizedText(recognized)
                         val botOk = botResult.get().first
@@ -472,7 +482,7 @@ class CameraSessionService : Service(), LifecycleOwner {
                         if (enhancedReady && botOk && siteOk) {
                             original.delete()
                             enhanced.delete()
-                            sendStatus((if (siteEnabled) "تم تحسين الصورة وحفظها على البوت والموقع بنجاح." else "تم تحسين الصورة وإرسالها إلى البوت؛ الهاتف غير مقترن بالموقع.") +
+                            sendStatus((if (siteEnabled) "تم التقاط الصورة ورفع نسخة خفيفة للموقع، وإرسال النسخة المحسّنة إلى البوت." else "تم تحسين الصورة وإرسالها إلى البوت؛ الهاتف غير مقترن بالموقع.") +
                                 if (recognized.isNotBlank()) " وتم استخراج النص." else "")
                         } else {
                             val failures = buildList {

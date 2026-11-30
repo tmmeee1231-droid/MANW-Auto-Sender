@@ -44,7 +44,8 @@ class VideoRecordingService : LifecycleService() {
         private const val CHANNEL = "manw_video_recording"
         private const val NOTIFICATION_ID = 3120
     }
-    private val handler = Handler(mainLooper)
+    // Looper.getMainLooper() is safe before Android attaches the Service Context.
+    private val handler = Handler(android.os.Looper.getMainLooper())
     private var recording: Recording? = null
     private var cameraProvider: ProcessCameraProvider? = null
     private var videoCapture: VideoCapture<Recorder>? = null

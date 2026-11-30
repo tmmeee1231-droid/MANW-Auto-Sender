@@ -44,7 +44,8 @@ class ScreenShareService : Service() {
     private var socket: WebSocket? = null
     @Volatile private var socketConnecting = false
     private var reconnectAttempts = 0
-    private val reconnectHandler = Handler(mainLooper)
+    // A Service has no attached Context during its constructor. Initialize its Handler in onCreate().
+    private lateinit var reconnectHandler: Handler
     private val reconnectRunnable = Runnable { if (!stopped) connectSocket() }
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
@@ -52,9 +53,26 @@ class ScreenShareService : Service() {
     private var lastFrame = 0L
     @Volatile private var stopped = false
     private val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
+    @Volatile private var foregroundReady = false
+
+    private fun saveScreenError(stage: String, error: Throwable) {
+        val detail = "$stage — ${error.javaClass.simpleName}: ${error.message ?: "بدون تفاصيل"}"
+        try { SecurePrefs.get(this).edit().putString("last_error", detail).apply() } catch (_: Exception) {}
+        try {
+            val notification = NotificationCompat.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle("تعذر تشغيل مشاركة شاشة MANW")
+                .setContentText(detail.take(180))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+                .setAutoCancel(true).build()
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID + 1, notification)
+        } catch (_: Exception) {}
+    }
 
     override fun onCreate() {
         super.onCreate()
+        reconnectHandler = Handler(mainLooper)
+        CrashDiagnostics.recordStage(this, "بدأ ScreenShareService onCreate")
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "مشاركة شاشة الهاتف", NotificationManager.IMPORTANCE_LOW)
@@ -64,13 +82,22 @@ class ScreenShareService : Service() {
             .setContentTitle("MANW — مشاركة الشاشة نشطة")
             .setContentText("شاشة الهاتف مرئية للموقع المقترن. اضغط لإيقاف المشاركة.")
             .setOngoing(true).setCategory(NotificationCompat.CATEGORY_SERVICE).build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        else startForeground(NOTIFICATION_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            else startForeground(NOTIFICATION_ID, notification)
+            foregroundReady = true
+            CrashDiagnostics.recordStage(this, "نجح تشغيل إشعار الخدمة الأمامية")
+        } catch (e: Exception) {
+            CrashDiagnostics.recordStage(this, "فشل إشعار الخدمة الأمامية: ${e.javaClass.simpleName}: ${e.message}")
+            saveScreenError("فشل تشغيل إشعار الخدمة الأمامية", e)
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopCapture(); stopSelf(); return START_NOT_STICKY }
-        if (intent?.action != ACTION_START) { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action != ACTION_START || !foregroundReady) { CrashDiagnostics.recordStage(this, "توقفت الخدمة: أمر غير متوقع أو foregroundReady=false"); stopSelf(); return START_NOT_STICKY }
+        CrashDiagnostics.recordStage(this, "وصل أمر ACTION_START إلى الخدمة")
         val prefs = SecurePrefs.get(this)
         screenshotOnly = intent.getBooleanExtra(EXTRA_SCREENSHOT_ONLY, false)
         if (!screenshotOnly && !prefs.getBoolean("web_paired", false)) { stopSelf(); return START_NOT_STICKY }
@@ -81,12 +108,21 @@ class ScreenShareService : Service() {
         try {
             stopped = false
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            CrashDiagnostics.recordStage(this, "قبل استدعاء getMediaProjection")
             projection = manager.getMediaProjection(resultCode, data)
+            CrashDiagnostics.recordStage(this, "نجح استدعاء getMediaProjection")
             projection?.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() { stopCapture(); stopSelf() }
             }, Handler(mainLooper))
+            CrashDiagnostics.recordStage(this, "قبل إنشاء VirtualDisplay وبدء الالتقاط")
             startCapture()
-        } catch (_: Exception) { stopSelf() }
+            CrashDiagnostics.recordStage(this, "اكتمل بدء الالتقاط")
+        } catch (e: Exception) {
+            CrashDiagnostics.recordStage(this, "استثناء بدء MediaProjection: ${e.javaClass.simpleName}: ${e.message}")
+            saveScreenError("فشل بدء MediaProjection أو إنشاء بث الشاشة", e)
+            stopCapture()
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
@@ -230,7 +266,7 @@ class ScreenShareService : Service() {
     private fun stopCapture() {
         if (stopped) return
         stopped = true
-        reconnectHandler.removeCallbacks(reconnectRunnable)
+        if (::reconnectHandler.isInitialized) reconnectHandler.removeCallbacks(reconnectRunnable)
         socketConnecting = false
         try { display?.release() } catch (_: Exception) {}
         display = null

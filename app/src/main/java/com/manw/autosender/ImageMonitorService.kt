@@ -54,6 +54,7 @@ class ImageMonitorService : Service() {
     @Volatile private var polling = false
     @Volatile private var websitePolling = false
     @Volatile private var destroyed = false
+    @Volatile private var lastWebLatencyMs = 0L
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -148,7 +149,7 @@ class ImageMonitorService : Service() {
                             sendBotMessage(token, allowedChat, "أهلاً بك في MANW. استخدم /help لعرض الأوامر المتاحة.")
                         }
                         "/help" -> {
-                            sendBotMessage(token, allowedChat, "أوامر MANW المتاحة:\n/start — بدء البوت\n/help — المساعدة\n/status — حالة المزامنة\n/battery — البطارية\n/device — معلومات الجهاز\n/storage — مساحة التخزين\n/network — حالة الإنترنت\n/flash — تشغيل/إيقاف الفلاش\n/vibrate — اهتزاز الهاتف\n/ring — تنبيه صوتي\n/volume — مستوى الصوت\n/brightness — سطوع الشاشة\n/apps — التطبيقات الظاهرة في المشغّل\n/gallery — عدد الصور والفيديوهات\n/notifications — حالة إذن الإشعارات\n/screen — طلب مشاركة الشاشة بموافقة الهاتف\n/screenshot — التقاط لقطة شاشة واحدة بعد موافقة أندرويد\n/record — حالة ميزة التسجيل\n\nأوامر الكاميرا: /camera (خلفية) /frontcamera (أمامية) /capture_front (تصوير أمامي فوري) /capture_back (تصوير خلفي فوري) /capture /stopcamera /send. امنح إذن الكاميرا وابدأ الجلسة مرة واحدة؛ أثناء بقاء الجلسة نشطة يتم التبديل والتصوير دون طلب الإذن كل مرة.\n/video_start 30 — طلب تسجيل فيديو بعد موافقة الهاتف (5 إلى 300 ثانية)\n/video_stop — إيقاف الفيديو وإرساله\n/video_status — حالة الفيديو\n/audio_start — طلب تشغيل الميكروفون بعد موافقة الهاتف\n/audio_stop — إيقاف بث الصوت\n/location — إرسال موقع حديث عند الطلب بعد تفعيل إذن الموقع طوال الوقت\n/delete_all_photos — طلب حذف الصور مع تأكيد أندرويد")
+                            sendBotMessage(token, allowedChat, "أوامر MANW المتاحة:\n/start — بدء البوت\n/help — المساعدة\n/status — حالة المزامنة\n/battery — البطارية\n/device — معلومات الجهاز\n/storage — مساحة التخزين\n/network — حالة الإنترنت\n/flash — تشغيل/إيقاف الفلاش\n/vibrate — اهتزاز الهاتف\n/ring — تنبيه صوتي\n/volume — مستوى الصوت\n/brightness — سطوع الشاشة\n/apps — التطبيقات الظاهرة في المشغّل\n/gallery — عدد الصور والفيديوهات\n/notifications — حالة إذن الإشعارات\n/screen — طلب مشاركة الشاشة بموافقة الهاتف\n/screenshot — التقاط لقطة شاشة واحدة بعد موافقة أندرويد\n/record — حالة ميزة التسجيل\n\nأوامر الكاميرا: /camera (خلفية) /frontcamera (أمامية) /capture_front (تصوير أمامي فوري) /capture_back (تصوير خلفي فوري) /capture /stopcamera /send. امنح إذن الكاميرا وابدأ الجلسة مرة واحدة؛ أثناء بقاء الجلسة نشطة يتم التبديل والتصوير دون طلب الإذن كل مرة.\n/video_start 30 — طلب تسجيل فيديو صامت (5 إلى 300 ثانية). اضغط إشعار MANW لبدء الجلسة\n/video_stop — إيقاف الفيديو وإرساله\n/video_status — حالة الفيديو\n/audio_start — طلب تشغيل الميكروفون بعد موافقة الهاتف\n/audio_stop — إيقاف بث الصوت\n/location — إرسال موقع حديث عند الطلب بعد تفعيل إذن الموقع طوال الوقت\n/delete_all_photos — طلب حذف الصور مع تأكيد أندرويد")
                         }
                         "/battery" -> {
                             val batteryManager = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
@@ -482,12 +483,33 @@ class ImageMonitorService : Service() {
         try {
             val batteryManager = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
             val battery = batteryManager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
-            WebControlClient.heartbeat(base, deviceToken, battery, prefs.getBoolean("camera_active", false), isRemoteAccessibilityEnabled())
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val active = cm.activeNetwork
+            val caps = active?.let { cm.getNetworkCapabilities(it) }
+            val networkType = when {
+                caps == null -> "غير متصل"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "بيانات الهاتف"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                else -> "اتصال آخر"
+            }
+            val signal = if (Build.VERSION.SDK_INT >= 29) caps?.signalStrength?.takeIf { it != Int.MIN_VALUE } else null
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            WebControlClient.heartbeat(
+                base, deviceToken, battery, prefs.getBoolean("camera_active", false), isRemoteAccessibilityEnabled(),
+                networkType,
+                caps?.linkDownstreamBandwidthKbps ?: 0,
+                caps?.linkUpstreamBandwidthKbps ?: 0,
+                signal,
+                lastWebLatencyMs
+            )
+            lastWebLatencyMs = (android.os.SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
             WebControlClient.pollCommands(base, deviceToken).forEach { remote ->
                 when (remote.command) {
                     "camera_start" -> requestCameraSession(front = false)
                     "camera_front_start" -> requestCameraSession(front = true)
                     "location_request" -> showLocationRequestNotification()
+                    "location_stop" -> stopService(Intent(this, LiveLocationService::class.java))
                     "screen_start" -> showScreenShareRequestNotification()
                     "accessibility_settings" -> showAccessibilitySettingsNotification()
                     "screen_stop" -> stopService(Intent(this, ScreenShareService::class.java))
@@ -589,21 +611,21 @@ class ImageMonitorService : Service() {
         val notification = NotificationCompat.Builder(this, COMMAND_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.presence_video_online)
             .setContentTitle("MANW — طلب تسجيل فيديو")
-            .setContentText("طلب فيديو صامت لمدة تصل إلى $seconds ثانية. اضغط للمراجعة والموافقة.")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("لن يبدأ الفيديو إلا بعد فتح هذه الشاشة والضغط على موافقة. سيظهر إشعار دائم أثناء التسجيل ويمكنك إيقافه."))
+            .setContentText("طلب فيديو صامت لمدة تصل إلى $seconds ثانية. اضغط لبدء التسجيل.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("اضغط الإشعار لبدء جلسة التسجيل. إذا كان إذن الكاميرا ممنوحًا من أول تشغيل فلن يظهر طلب الإذن مرة أخرى. سيظل إشعار التسجيل ظاهرًا ويمكنك إيقافه."))
             .setContentIntent(pending).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build()
         try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(3122, notification) }
         catch (_: SecurityException) { }
     }
 
     private fun showLocationRequestNotification() {
-        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val intent = Intent(this, LocationConsentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(this, 3123, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
         val notification = NotificationCompat.Builder(this, COMMAND_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle("MANW — إعداد إذن الموقع")
-            .setContentText("افتح MANW وفعّل إذن الموقع طوال الوقت لإرسال الموقع عند طلبك.")
+            .setContentText("افتح الطلب واختر إرسال مرة واحدة أو مشاركة الموقع المباشرة.")
             .setContentIntent(pending).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build()
         try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(3123, notification) }
         catch (_: SecurityException) { }

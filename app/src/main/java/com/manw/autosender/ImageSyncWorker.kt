@@ -16,6 +16,7 @@ import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okio.BufferedSink
 import org.json.JSONObject
 import java.io.File
@@ -162,20 +163,18 @@ class ImageSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
     private fun sendImage(uri: android.net.Uri, token: String, chatId: String): Pair<Boolean, String> {
         val resolver = applicationContext.contentResolver
-        val mime = resolver.getType(uri) ?: "image/jpeg"
-        val body = object : RequestBody() {
-            override fun contentType() = mime.toMediaType()
-            override fun writeTo(sink: BufferedSink) {
-                resolver.openInputStream(uri)?.use { input -> input.copyTo(sink.outputStream()) }
-                    ?: throw IOException("تعذر فتح ملف الصورة")
-            }
-        }
-        val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("chat_id", chatId)
-            .addFormDataPart("photo", "image.jpg", body)
-            .build()
-        val request = Request.Builder().url("https://api.telegram.org/bot$token/sendPhoto").post(multipart).build()
+        val source = File(applicationContext.cacheDir, "MANW_GALLERY_ORIGINAL_${System.currentTimeMillis()}.img")
+        var uploadFile: File = source
         return try {
+            resolver.openInputStream(uri)?.use { input ->
+                source.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IOException("تعذر فتح ملف الصورة")
+            uploadFile = WeakNetworkImage.compress(source, applicationContext.cacheDir)
+            val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("chat_id", chatId)
+                .addFormDataPart("photo", "image.jpg", uploadFile.asRequestBody("image/jpeg".toMediaType()))
+                .build()
+            val request = Request.Builder().url("https://api.telegram.org/bot$token/sendPhoto").post(multipart).build()
             client.newCall(request).execute().use { response ->
                 val json = JSONObject(response.body?.string().orEmpty())
                 val ok = response.isSuccessful && json.optBoolean("ok")
@@ -184,6 +183,10 @@ class ImageSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
             }
         } catch (e: Exception) {
             Pair(false, e.message ?: "خطأ اتصال")
+        } finally {
+            source.delete()
+            if (uploadFile !== source) uploadFile.delete()
         }
     }
+
 }

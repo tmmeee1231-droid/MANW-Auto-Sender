@@ -459,10 +459,12 @@ class CameraSessionService : Service(), LifecycleOwner {
                                 }.start()
                             }
                         } else {
-                            botResult.set(Pair(false, "تعذر إنشاء الصورة المحسّنة"))
-                            uploads.countDown()
+                            Thread {
+                                try { botResult.set(uploadPhoto(original, "الصورة الأصلية — تعذر إنشاء النسخة المحسّنة")) }
+                                finally { uploads.countDown() }
+                            }.start()
                         }
-                        try { uploads.await(90, TimeUnit.SECONDS) } catch (_: InterruptedException) { }
+                        try { uploads.await(120, TimeUnit.SECONDS) } catch (_: InterruptedException) { }
                         val recognized = if (enhancedReady) try { extractReadableText(enhanced) } catch (_: Exception) { "" } else ""
                         if (recognized.isNotBlank()) sendRecognizedText(recognized)
                         val botOk = botResult.get().first
@@ -477,7 +479,8 @@ class CameraSessionService : Service(), LifecycleOwner {
                                 if (!botOk) add("تعذر إرسالها إلى البوت")
                                 if (!siteOk) add("تعذر حفظها على الموقع")
                             }.joinToString(" و ")
-                            sendStatus("تم التقاط الصورة. " + failures + ". تم الاحتفاظ بالنسخة المحلية داخل ملفات التطبيق.")
+                            val botReason = botResult.get().second.takeIf { !botOk }?.let { " سبب فشل البوت: $it." }.orEmpty()
+                            sendStatus("تم التقاط الصورة. " + failures + "." + botReason + " تم الاحتفاظ بالنسخة المحلية داخل ملفات التطبيق.")
                         }
                         sending = false
                         updateNotification(if (audioActive) "الكاميرا والميكروفون نشطان بموافقتك." else "جلسة الكاميرا نشطة. أرسل /capture للتصوير أو /stopcamera للإيقاف.")
@@ -575,8 +578,15 @@ class CameraSessionService : Service(), LifecycleOwner {
         val token = prefs.getString("bot_token", "") ?: ""
         val chatId = prefs.getString("chat_id", "") ?: ""
         if (token.isBlank() || chatId.isBlank()) return Pair(false, "بيانات البوت غير مكتملة")
+        if (!file.exists() || file.length() <= 0L) return Pair(false, "ملف الصورة غير موجود أو فارغ")
         val progressMessageId = sendUploadProgressMessage(token, chatId)
-        return try {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(120, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(150, TimeUnit.SECONDS)
+            .build()
+        val photoResult = try {
             val photoBody = file.asRequestBody("image/jpeg".toMediaType())
             val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("chat_id", chatId)
@@ -613,21 +623,49 @@ class CameraSessionService : Service(), LifecycleOwner {
             val request = Request.Builder()
                 .url("https://api.telegram.org/bot" + token + "/sendPhoto")
                 .post(progressBody).build()
-            OkHttpClient.Builder().callTimeout(90, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+            client.newCall(request).execute().use { response ->
                 val json = JSONObject(response.body?.string().orEmpty())
                 val ok = response.isSuccessful && json.optBoolean("ok")
                 if (ok) {
                     if (progressMessageId > 0L) editUploadProgress(token, chatId, progressMessageId, 100, "تم رفع الصورة 100% ووصلت إلى تيليجرام بنجاح ✅")
                     Pair(true, json.optJSONObject("result")?.optLong("message_id", -1L)?.toString() ?: "ok")
                 } else {
-                    if (progressMessageId > 0L) editUploadProgress(token, chatId, progressMessageId, lastReportedPercent.coerceAtLeast(0), "تعذر إكمال رفع الصورة. ${json.optString("description", "HTTP " + response.code)}")
+                    val reason = json.optString("description", "HTTP " + response.code)
+                    if (progressMessageId > 0L) editUploadProgress(token, chatId, progressMessageId, lastReportedPercent.coerceAtLeast(0), "تعذر إرسالها كصورة: $reason — جاري تجربة إرسالها كملف.")
+                    Pair(false, reason)
+                }
+            }
+        } catch (e: Exception) {
+            Pair(false, e.message ?: "خطأ اتصال أثناء رفع الصورة")
+        }
+        if (photoResult.first) return photoResult
+
+        // Telegram may reject a photo because of its photo-size/dimension rules.
+        // Retry as a document so the captured image can still reach the user's chat.
+        val documentResult = try {
+            val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("chat_id", chatId)
+                .addFormDataPart("document", file.name, file.asRequestBody("image/jpeg".toMediaType()))
+                .addFormDataPart("caption", caption)
+                .build()
+            val request = Request.Builder()
+                .url("https://api.telegram.org/bot" + token + "/sendDocument")
+                .post(multipart)
+                .build()
+            client.newCall(request).execute().use { response ->
+                val json = JSONObject(response.body?.string().orEmpty())
+                if (response.isSuccessful && json.optBoolean("ok")) {
+                    if (progressMessageId > 0L) editUploadProgress(token, chatId, progressMessageId, 100, "تم إرسال الصورة كملف إلى تيليجرام بنجاح ✅")
+                    Pair(true, "تم الإرسال كملف بعد رفض تيليجرام إرسالها كصورة")
+                } else {
                     Pair(false, json.optString("description", "HTTP " + response.code))
                 }
             }
         } catch (e: Exception) {
-            if (progressMessageId > 0L) editUploadProgress(token, chatId, progressMessageId, 0, "فشل رفع الصورة: " + (e.message ?: "خطأ اتصال"))
-            Pair(false, e.message ?: "خطأ اتصال")
+            Pair(false, e.message ?: "خطأ اتصال أثناء إعادة المحاولة كملف")
         }
+        return if (documentResult.first) documentResult
+        else Pair(false, "sendPhoto: ${photoResult.second}; sendDocument: ${documentResult.second}")
     }
 
     private fun sendUploadProgressMessage(token: String, chatId: String): Long {

@@ -235,7 +235,6 @@ $("viewReset")?.addEventListener("click",()=>{viewZoom.value="1";enhanced=false;
 viewEnhance?.addEventListener("click",()=>{enhanced=!enhanced;viewEnhance.textContent=enhanced?"إلغاء تحسين الوضوح":"تحسين وضوح النص";applyPreview()});
 applyPreview();
 let zoomTimer;let lastZoomSent=0;const zoomControl=$("zoomControl");if(zoomControl){zoomControl.oninput=()=>{const v=Number(zoomControl.value);$("zoomValue").textContent=(1+v*4).toFixed(1)+"×";clearTimeout(zoomTimer);zoomTimer=setTimeout(async()=>{try{await api("/api/control",{method:"POST",body:JSON.stringify({command:"zoom",value:v})})}catch(e){$("connection").textContent=e.message}},180)}}
-let eventSource;
 let audioContext=null,audioNextAt=0,audioListening=false;
 async function enableSiteAudio(){
  try{

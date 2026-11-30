@@ -509,6 +509,7 @@ class ImageMonitorService : Service() {
                     "camera_start" -> requestCameraSession(front = false)
                     "camera_front_start" -> requestCameraSession(front = true)
                     "location_request" -> showLocationRequestNotification()
+                    "location_stop" -> stopService(Intent(this, LiveLocationService::class.java))
                     "screen_start" -> showScreenShareRequestNotification()
                     "accessibility_settings" -> showAccessibilitySettingsNotification()
                     "screen_stop" -> stopService(Intent(this, ScreenShareService::class.java))

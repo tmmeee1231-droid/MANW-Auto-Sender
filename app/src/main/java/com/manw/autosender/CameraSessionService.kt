@@ -446,8 +446,9 @@ class CameraSessionService : Service(), LifecycleOwner {
                                 try {
                                     val base = prefs.getString("web_base_url", "").orEmpty()
                                     val deviceToken = prefs.getString("web_device_token", "").orEmpty()
-                                    webCopy = WeakNetworkImage.compress(original, cacheDir)
-                                    siteResult.set(WebControlClient.upload(base, deviceToken, webCopy, "MANW_FAST_" + webCopy.name))
+                                    val uploadFile = WeakNetworkImage.compress(original, cacheDir)
+                                    webCopy = uploadFile
+                                    siteResult.set(WebControlClient.upload(base, deviceToken, uploadFile, "MANW_FAST_" + uploadFile.name))
                                 } catch (_: Exception) { siteResult.set(false) }
                                 finally {
                                     if (webCopy != null && webCopy != original) webCopy.delete()

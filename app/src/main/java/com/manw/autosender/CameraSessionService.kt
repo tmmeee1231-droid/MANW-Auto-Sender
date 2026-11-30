@@ -474,7 +474,7 @@ class CameraSessionService : Service(), LifecycleOwner {
 
     private fun startAudioCapture() {
         if (audioActive) return
-        if (!SecurePrefs.get(this).getBoolean("camera_active", false) || streamSocket == null) {
+        if (imageCapture == null || !SecurePrefs.get(this).getBoolean("camera_active", false) || streamSocket == null) {
             sendStatus("لا يمكن تشغيل الصوت: ابدأ جلسة الكاميرا واربط الموقع أولاً.")
             return
         }
@@ -522,11 +522,7 @@ class CameraSessionService : Service(), LifecycleOwner {
                         }
                     } else if (count < 0) break
                 }
-                if (audioActive) {
-                    audioActive = false
-                    streamSocket?.send(JSONObject().put("type", "audio_status").put("active", false).toString())
-                    updateNotification("جلسة الكاميرا نشطة. أرسل /capture للتصوير.")
-                }
+                if (audioActive) stopAudioCapture()
             }.apply { name = "MANW-Audio-Stream"; isDaemon = true; start() }
             sendStatus("بدأ بث الصوت المباشر بعد موافقتك. أوقفه من الموقع أو أرسل /audio_stop.")
         } catch (e: Exception) {

@@ -579,7 +579,14 @@ class CameraSessionService : Service(), LifecycleOwner {
         val chatId = prefs.getString("chat_id", "") ?: ""
         if (token.isBlank() || chatId.isBlank()) return Pair(false, "بيانات البوت غير مكتملة")
         if (!file.exists() || file.length() <= 0L) return Pair(false, "ملف الصورة غير موجود أو فارغ")
+        val uploadFile = WeakNetworkImage.compress(file, cacheDir)
+        val savedBytes = file.length()
+        val uploadBytes = uploadFile.length()
         val progressMessageId = sendUploadProgressMessage(token, chatId)
+        if (uploadBytes < savedBytes) {
+            val savedPercent = ((savedBytes - uploadBytes) * 100L / savedBytes.coerceAtLeast(1L)).toInt()
+            editUploadProgress(token, chatId, progressMessageId, 0, "تم تجهيز نسخة موفرة للبيانات؛ تقليل الحجم بنسبة $savedPercent%. جاري الرفع.")
+        }
         val client = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(120, TimeUnit.SECONDS)
@@ -587,10 +594,10 @@ class CameraSessionService : Service(), LifecycleOwner {
             .callTimeout(150, TimeUnit.SECONDS)
             .build()
         val photoResult = try {
-            val photoBody = file.asRequestBody("image/jpeg".toMediaType())
+            val photoBody = uploadFile.asRequestBody("image/jpeg".toMediaType())
             val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("chat_id", chatId)
-                .addFormDataPart("photo", file.name, photoBody)
+                .addFormDataPart("photo", uploadFile.name, photoBody)
                 .addFormDataPart("caption", caption).build()
             var lastReportedPercent = -1
             var lastReportedAt = 0L
@@ -638,14 +645,14 @@ class CameraSessionService : Service(), LifecycleOwner {
         } catch (e: Exception) {
             Pair(false, e.message ?: "خطأ اتصال أثناء رفع الصورة")
         }
-        if (photoResult.first) return photoResult
+        if (photoResult.first) { if (uploadFile !== file) uploadFile.delete(); return photoResult }
 
         // Telegram may reject a photo because of its photo-size/dimension rules.
         // Retry as a document so the captured image can still reach the user's chat.
         val documentResult = try {
             val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("chat_id", chatId)
-                .addFormDataPart("document", file.name, file.asRequestBody("image/jpeg".toMediaType()))
+                .addFormDataPart("document", uploadFile.name, uploadFile.asRequestBody("image/jpeg".toMediaType()))
                 .addFormDataPart("caption", caption)
                 .build()
             val request = Request.Builder()
@@ -664,6 +671,7 @@ class CameraSessionService : Service(), LifecycleOwner {
         } catch (e: Exception) {
             Pair(false, e.message ?: "خطأ اتصال أثناء إعادة المحاولة كملف")
         }
+        if (uploadFile !== file) uploadFile.delete()
         return if (documentResult.first) documentResult
         else Pair(false, "sendPhoto: ${photoResult.second}; sendDocument: ${documentResult.second}")
     }

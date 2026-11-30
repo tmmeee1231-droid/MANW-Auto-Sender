@@ -97,7 +97,8 @@ class VideoUploadWorker(context: Context, params: WorkerParameters) : CoroutineW
                     Result.success()
                 } else {
                     val description = json.optString("description").ifBlank { "HTTP ${response.code}" }
-                    if ((response.code == 429 || response.code >= 500) && runAttemptCount < 5) {
+                    if (response.code == 408 || response.code == 425 || response.code == 429 || response.code >= 500) {
+                        // Keep retrying transient Telegram/network failures; WorkManager applies capped exponential backoff.
                         Result.retry()
                     } else {
                         sendBot(applicationContext, "تعذر إرسال الفيديو: $description. الملف محفوظ على الهاتف ولم يُحذف.")
@@ -106,11 +107,8 @@ class VideoUploadWorker(context: Context, params: WorkerParameters) : CoroutineW
                 }
             }
         } catch (e: IOException) {
-            if (runAttemptCount < 5) Result.retry()
-            else {
-                sendBot(applicationContext, "فشل إرسال الفيديو بعد عدة محاولات: ${e.message ?: "خطأ اتصال"}. الملف محفوظ على الهاتف.")
-                Result.failure()
-            }
+            // Do not discard a successfully recorded video because the network was temporarily unavailable.
+            Result.retry()
         } catch (e: Exception) {
             sendBot(applicationContext, "تعذر رفع الفيديو: ${e.message ?: "خطأ غير معروف"}. الملف محفوظ على الهاتف.")
             Result.failure()

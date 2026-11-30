@@ -49,6 +49,8 @@ class VideoRecordingService : LifecycleService() {
     private var cameraProvider: ProcessCameraProvider? = null
     private var videoCapture: VideoCapture<Recorder>? = null
     private var durationSeconds = 30
+    // Prevent two Telegram updates arriving before CameraX finishes binding from starting two recorders.
+    @Volatile private var starting = false
     private val client = OkHttpClient.Builder().callTimeout(90, TimeUnit.SECONDS).build()
 
     private val stopReceiver = object : BroadcastReceiver() {
@@ -87,14 +89,17 @@ class VideoRecordingService : LifecycleService() {
             ACTION_STOP -> stopRecording()
             ACTION_START -> {
                 durationSeconds = intent.getIntExtra(EXTRA_DURATION, 30).coerceIn(5, 300)
-                if (recording == null) beginRecording()
+                if (recording == null && !starting) beginRecording()
             }
         }
         return START_NOT_STICKY
     }
 
     private fun beginRecording() {
+        if (starting || recording != null) return
+        starting = true
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            starting = false
             sendBot("لم يبدأ الفيديو: إذن الكاميرا غير ممنوح.")
             stopSelf(); return
         }
@@ -119,6 +124,7 @@ class VideoRecordingService : LifecycleService() {
                 recording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
                     if (event is VideoRecordEvent.Finalize) {
                         recording = null
+                        starting = false
                         handler.removeCallbacks(stopRunnable)
                         try { this@VideoRecordingService.videoCapture?.let { cameraProvider?.unbind(it) } } catch (_: Exception) { }
                         this@VideoRecordingService.videoCapture = null
@@ -139,6 +145,7 @@ class VideoRecordingService : LifecycleService() {
                         }
                     }
                 }
+                starting = false
                 SecurePrefs.get(this).edit().putBoolean("video_recording", true)
                     .putLong("video_started_at", System.currentTimeMillis())
                     .putInt("video_duration", durationSeconds).apply()
@@ -146,6 +153,8 @@ class VideoRecordingService : LifecycleService() {
                 sendBot("بدأ تسجيل الفيديو بعد موافقتك. المدة القصوى: ${durationSeconds} ثانية. أرسل /video_stop للإيقاف.")
                 handler.postDelayed(stopRunnable, durationSeconds * 1000L)
             } catch (e: Exception) {
+                starting = false
+                SecurePrefs.get(this).edit().putBoolean("video_recording", false).apply()
                 sendBot("تعذر بدء الفيديو: ${e.message ?: "خطأ غير معروف"}")
                 stopSelf()
             }
@@ -191,8 +200,13 @@ class VideoRecordingService : LifecycleService() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         try { unregisterReceiver(stopReceiver) } catch (_: Exception) { }
-        SecurePrefs.get(this).edit().putBoolean("video_recording", false).apply()
-        recording?.stop()
+        // Do not clear the persisted recording state before CameraX has finalized its file.
+        // A forced process kill may still interrupt recording; uploads already queued remain durable.
+        if (recording == null && !starting) {
+            SecurePrefs.get(this).edit().putBoolean("video_recording", false).apply()
+        } else {
+            try { recording?.stop() } catch (_: Exception) { }
+        }
         recording = null
         try { videoCapture?.let { cameraProvider?.unbind(it) } } catch (_: Exception) { }
         videoCapture = null

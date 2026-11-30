@@ -140,27 +140,43 @@ class CameraSessionService : Service(), LifecycleOwner {
             startAudioCapture()
             return START_STICKY
         }
-        autoCaptureAfterStart = intent?.getBooleanExtra(EXTRA_AUTO_CAPTURE, false) ?: false
         val requestedFacing = intent?.getBooleanExtra(EXTRA_FRONT_CAMERA, useFrontCamera) ?: useFrontCamera
-        if (imageCapture != null && requestedFacing != useFrontCamera) {
-            streamSocket?.close(1000, "camera facing changed")
-            streamSocket = null
-            try { ProcessCameraProvider.getInstance(this).get().unbindAll() } catch (_: Exception) { }
-            imageCapture = null
-            cameraControl = null
-        }
-        useFrontCamera = requestedFacing
+        val requestedAutoCapture = intent?.getBooleanExtra(EXTRA_AUTO_CAPTURE, false) ?: false
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             sendStatus("لم تبدأ جلسة الكاميرا: إذن الكاميرا غير ممنوح.")
             stopSelf()
             return START_NOT_STICKY
         }
-        if (imageCapture == null) startCamera()
-        else if (autoCaptureAfterStart) {
-            autoCaptureAfterStart = false
+        applyCameraRequest(requestedFacing, requestedAutoCapture)
+        return Service.START_STICKY
+    }
+
+    /**
+     * Switches the active, already user-approved camera session between lenses.
+     * It never starts a new camera session from an inactive/background state.
+     */
+    private fun applyCameraRequest(front: Boolean, autoCapture: Boolean) {
+        if (imageCapture == null) {
+            useFrontCamera = front
+            autoCaptureAfterStart = autoCapture
+            startCamera()
+            return
+        }
+        if (front != useFrontCamera) {
+            autoCaptureAfterStart = autoCapture
+            streamSocket?.close(1000, "camera facing changed")
+            streamSocket = null
+            try { ProcessCameraProvider.getInstance(this).get().unbindAll() } catch (_: Exception) { }
+            imageCapture = null
+            cameraControl = null
+            cameraInfo = null
+            useFrontCamera = front
+            startCamera()
+            return
+        }
+        if (autoCapture) {
             android.os.Handler(android.os.Looper.getMainLooper()).post { captureAndSend() }
         }
-        return Service.START_STICKY
     }
 
     private fun startCamera() {
@@ -220,6 +236,10 @@ class CameraSessionService : Service(), LifecycleOwner {
                             if (message.optString("type") == "remote_command") {
                                 when (val command = message.optString("command")) {
                                     "capture" -> captureAndSend()
+                                    "camera_front_start" -> applyCameraRequest(true, false)
+                                    "camera_start" -> applyCameraRequest(false, false)
+                                    "capture_front" -> applyCameraRequest(true, true)
+                                    "capture_back" -> applyCameraRequest(false, true)
                                     "camera_stop" -> {
                                         stopCamera("تم إيقاف جلسة الكاميرا من لوحة MANW.")
                                         stopSelf()

@@ -44,7 +44,8 @@ class ScreenShareService : Service() {
     private var socket: WebSocket? = null
     @Volatile private var socketConnecting = false
     private var reconnectAttempts = 0
-    private val reconnectHandler = Handler(mainLooper)
+    // A Service has no attached Context during its constructor. Initialize its Handler in onCreate().
+    private lateinit var reconnectHandler: Handler
     private val reconnectRunnable = Runnable { if (!stopped) connectSocket() }
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
@@ -70,6 +71,7 @@ class ScreenShareService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        reconnectHandler = Handler(mainLooper)
         CrashDiagnostics.recordStage(this, "بدأ ScreenShareService onCreate")
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
@@ -264,7 +266,7 @@ class ScreenShareService : Service() {
     private fun stopCapture() {
         if (stopped) return
         stopped = true
-        reconnectHandler.removeCallbacks(reconnectRunnable)
+        if (::reconnectHandler.isInitialized) reconnectHandler.removeCallbacks(reconnectRunnable)
         socketConnecting = false
         try { display?.release() } catch (_: Exception) {}
         display = null

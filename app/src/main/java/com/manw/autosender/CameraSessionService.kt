@@ -479,7 +479,7 @@ class CameraSessionService : Service(), LifecycleOwner {
             return
         }
         try {
-            if (Build.VERSION.SDK_INT >= 29) {
+            if (Build.VERSION.SDK_INT >= 30) {
                 ServiceCompat.startForeground(
                     this, NOTIFICATION_ID,
                     buildNotification("الميكروفون والكاميرا يعملان بعد موافقتك. أوقف الصوت من لوحة MANW أو الهاتف."),

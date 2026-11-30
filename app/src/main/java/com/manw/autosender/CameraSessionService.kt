@@ -156,6 +156,10 @@ class CameraSessionService : Service(), LifecycleOwner {
             return START_NOT_STICKY
         }
         if (imageCapture == null) startCamera()
+        else if (autoCaptureAfterStart) {
+            autoCaptureAfterStart = false
+            android.os.Handler(android.os.Looper.getMainLooper()).post { captureAndSend() }
+        }
         return Service.START_STICKY
     }
 
@@ -446,14 +450,14 @@ class CameraSessionService : Service(), LifecycleOwner {
                         if (enhancedReady && botOk && siteOk) {
                             original.delete()
                             enhanced.delete()
-                            sendStatus("تم تحسين الصورة وحفظها على البوت والموقع بنجاح." +
+                            sendStatus((if (siteEnabled) "تم تحسين الصورة وحفظها على البوت والموقع بنجاح." else "تم تحسين الصورة وإرسالها إلى البوت؛ الهاتف غير مقترن بالموقع.") +
                                 if (recognized.isNotBlank()) " وتم استخراج النص." else "")
                         } else {
                             val failures = buildList {
                                 if (!botOk) add("تعذر إرسالها إلى البوت")
                                 if (!siteOk) add("تعذر حفظها على الموقع")
                             }.joinToString(" و ")
-                            sendStatus("تم التقاط الصورة. " + failures + ". احتفظ MANW بالنسخة المحلية للمحاولة التالية.")
+                            sendStatus("تم التقاط الصورة. " + failures + ". تم الاحتفاظ بالنسخة المحلية داخل ملفات التطبيق.")
                         }
                         sending = false
                         updateNotification(if (audioActive) "الكاميرا والميكروفون نشطان بموافقتك." else "جلسة الكاميرا نشطة. أرسل /capture للتصوير أو /stopcamera للإيقاف.")
@@ -517,6 +521,11 @@ class CameraSessionService : Service(), LifecycleOwner {
                             socket.send(JSONObject().put("type", "audio_frame").put("pcm", encoded).toString())
                         }
                     } else if (count < 0) break
+                }
+                if (audioActive) {
+                    audioActive = false
+                    streamSocket?.send(JSONObject().put("type", "audio_status").put("active", false).toString())
+                    updateNotification("جلسة الكاميرا نشطة. أرسل /capture للتصوير.")
                 }
             }.apply { name = "MANW-Audio-Stream"; isDaemon = true; start() }
             sendStatus("بدأ بث الصوت المباشر بعد موافقتك. أوقفه من الموقع أو أرسل /audio_stop.")

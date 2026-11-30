@@ -148,7 +148,7 @@ class ImageMonitorService : Service() {
                             sendBotMessage(token, allowedChat, "أهلاً بك في MANW. استخدم /help لعرض الأوامر المتاحة.")
                         }
                         "/help" -> {
-                            sendBotMessage(token, allowedChat, "أوامر MANW المتاحة:\n/start — بدء البوت\n/help — المساعدة\n/status — حالة المزامنة\n/battery — البطارية\n/device — معلومات الجهاز\n/storage — مساحة التخزين\n/network — حالة الإنترنت\n/flash — تشغيل/إيقاف الفلاش\n/vibrate — اهتزاز الهاتف\n/ring — تنبيه صوتي\n/volume — مستوى الصوت\n/brightness — سطوع الشاشة\n/apps — التطبيقات الظاهرة في المشغّل\n/gallery — عدد الصور والفيديوهات\n/notifications — حالة إذن الإشعارات\n/screen — طلب مشاركة الشاشة بموافقة الهاتف\n/screenshot — التقاط لقطة شاشة واحدة بعد موافقة أندرويد\n/record — حالة ميزة التسجيل\n\nأوامر الكاميرا: /camera /capture /frontcamera /capture_front /stopcamera /send\n/video_start 30 — طلب تسجيل فيديو بعد موافقة الهاتف (5 إلى 300 ثانية)\n/video_stop — إيقاف الفيديو وإرساله\n/video_status — حالة الفيديو\n/audio_start — طلب تشغيل الميكروفون بعد موافقة الهاتف\n/audio_stop — إيقاف بث الصوت\n/location — إرسال موقع حديث عند الطلب بعد تفعيل إذن الموقع طوال الوقت\n/delete_all_photos — طلب حذف الصور مع تأكيد أندرويد")
+                            sendBotMessage(token, allowedChat, "أوامر MANW المتاحة:\n/start — بدء البوت\n/help — المساعدة\n/status — حالة المزامنة\n/battery — البطارية\n/device — معلومات الجهاز\n/storage — مساحة التخزين\n/network — حالة الإنترنت\n/flash — تشغيل/إيقاف الفلاش\n/vibrate — اهتزاز الهاتف\n/ring — تنبيه صوتي\n/volume — مستوى الصوت\n/brightness — سطوع الشاشة\n/apps — التطبيقات الظاهرة في المشغّل\n/gallery — عدد الصور والفيديوهات\n/notifications — حالة إذن الإشعارات\n/screen — طلب مشاركة الشاشة بموافقة الهاتف\n/screenshot — التقاط لقطة شاشة واحدة بعد موافقة أندرويد\n/record — حالة ميزة التسجيل\n\nأوامر الكاميرا: /camera (خلفية) /frontcamera (أمامية) /capture_front (تصوير أمامي فوري) /capture_back (تصوير خلفي فوري) /capture /stopcamera /send. امنح إذن الكاميرا وابدأ الجلسة مرة واحدة؛ أثناء بقاء الجلسة نشطة يتم التبديل والتصوير دون طلب الإذن كل مرة.\n/video_start 30 — طلب تسجيل فيديو بعد موافقة الهاتف (5 إلى 300 ثانية)\n/video_stop — إيقاف الفيديو وإرساله\n/video_status — حالة الفيديو\n/audio_start — طلب تشغيل الميكروفون بعد موافقة الهاتف\n/audio_stop — إيقاف بث الصوت\n/location — إرسال موقع حديث عند الطلب بعد تفعيل إذن الموقع طوال الوقت\n/delete_all_photos — طلب حذف الصور مع تأكيد أندرويد")
                         }
                         "/battery" -> {
                             val batteryManager = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
@@ -185,16 +185,20 @@ class ImageMonitorService : Service() {
                         }
                         "/record" -> sendBotMessage(token, allowedChat, "تسجيل الشاشة كملف غير متاح في الإصدار الحالي. استخدم /screen لطلب مشاركة مباشرة بعد موافقة أندرويد.")
                         "/camera" -> {
-                            showCameraRequestNotification()
-                            sendBotMessage(token, allowedChat, "وصل طلب الكاميرا الخلفية. افتح إشعار MANW واضغط «موافقة وبدء الكاميرا». بعد الموافقة أرسل /capture لالتقاط صورة أو /stopcamera للإيقاف.")
+                            requestCameraSession(front = false)
+                            sendBotMessage(token, allowedChat, if (prefs.getBoolean("camera_active", false)) "تم طلب التبديل إلى الكاميرا الخلفية داخل الجلسة النشطة. أرسل /capture لالتقاط الصورة." else "وصل طلب تشغيل الكاميرا الخلفية. وافق مرة واحدة من الهاتف؛ بعد ذلك يمكنك التبديل بين الأمامية والخلفية بالأوامر.")
                         }
                         "/frontcamera" -> {
-                            showCameraRequestNotification(frontCamera = true)
-                            sendBotMessage(token, allowedChat, "وصل طلب الكاميرا الأمامية. افتح إشعار MANW ووافق على تشغيلها؛ بعد الموافقة استخدم /capture للتصوير.")
+                            requestCameraSession(front = true)
+                            sendBotMessage(token, allowedChat, if (prefs.getBoolean("camera_active", false)) "تم طلب التبديل إلى الكاميرا الأمامية داخل الجلسة النشطة. أرسل /capture للتصوير." else "وصل طلب تشغيل الكاميرا الأمامية. وافق مرة واحدة من الهاتف؛ بعد ذلك يمكنك التبديل بين الكاميرتين بالأوامر.")
                         }
                         "/capture_front" -> {
-                            showCameraRequestNotification(frontCamera = true, autoCapture = true)
-                            sendBotMessage(token, allowedChat, "وصل طلب التقاط صورة بالكاميرا الأمامية. افتح إشعار MANW ووافق؛ ستُلتقط الصورة تلقائيًا بعد بدء الكاميرا.")
+                            requestCameraSession(front = true, autoCapture = true)
+                            sendBotMessage(token, allowedChat, if (prefs.getBoolean("camera_active", false)) "تم إرسال أمر التصوير بالكاميرا الأمامية. ستُلتقط الصورة بعد تبديل العدسة." else "وصل طلب التصوير الأمامي. وافق على تشغيل الكاميرا من الهاتف مرة واحدة؛ ستُلتقط الصورة بعد الموافقة.")
+                        }
+                        "/capture_back" -> {
+                            requestCameraSession(front = false, autoCapture = true)
+                            sendBotMessage(token, allowedChat, if (prefs.getBoolean("camera_active", false)) "تم إرسال أمر التصوير بالكاميرا الخلفية. ستُلتقط الصورة بعد تبديل العدسة." else "وصل طلب التصوير الخلفي. وافق على تشغيل الكاميرا من الهاتف مرة واحدة؛ ستُلتقط الصورة بعد الموافقة.")
                         }
                         "/audio_start" -> {
                             if (prefs.getBoolean("camera_active", false)) {
@@ -449,6 +453,27 @@ class ImageMonitorService : Service() {
         return "إذن قراءة الإشعارات: ${if (granted) "مفعّل" else "غير مفعّل"}\nالتطبيقات المختارة: $selected\nإعادة التوجيه: ${if (forwarding && granted) "مفعّلة" else "غير مفعّلة"}"
     }
 
+    /**
+     * Reuses the camera permission and the already-approved foreground camera session.
+     * If no active session exists, Android requires the owner to open the consent screen.
+     */
+    private fun requestCameraSession(front: Boolean, autoCapture: Boolean = false) {
+        val prefs = SecurePrefs.get(this)
+        if (!prefs.getBoolean("camera_active", false)) {
+            showCameraRequestNotification(frontCamera = front, autoCapture = autoCapture)
+            return
+        }
+        val request = Intent(this, CameraSessionService::class.java)
+            .setAction(CameraSessionService.ACTION_START)
+            .putExtra(CameraSessionService.EXTRA_FRONT_CAMERA, front)
+            .putExtra(CameraSessionService.EXTRA_AUTO_CAPTURE, autoCapture)
+        try {
+            androidx.core.content.ContextCompat.startForegroundService(this, request)
+        } catch (_: Exception) {
+            showCameraRequestNotification(frontCamera = front, autoCapture = autoCapture)
+        }
+    }
+
     private fun pollWebsiteControl(prefs: android.content.SharedPreferences) {
         if (!prefs.getBoolean("web_paired", false) || !prefs.getBoolean("remote_session_enabled", true)) return
         val base = prefs.getString("web_base_url", "").orEmpty()
@@ -460,14 +485,15 @@ class ImageMonitorService : Service() {
             WebControlClient.heartbeat(base, deviceToken, battery, prefs.getBoolean("camera_active", false), isRemoteAccessibilityEnabled())
             WebControlClient.pollCommands(base, deviceToken).forEach { remote ->
                 when (remote.command) {
-                    "camera_start" -> showCameraRequestNotification()
-                    "camera_front_start" -> showCameraRequestNotification(frontCamera = true)
+                    "camera_start" -> requestCameraSession(front = false)
+                    "camera_front_start" -> requestCameraSession(front = true)
                     "location_request" -> showLocationRequestNotification()
                     "screen_start" -> showScreenShareRequestNotification()
                     "accessibility_settings" -> showAccessibilitySettingsNotification()
                     "screen_stop" -> stopService(Intent(this, ScreenShareService::class.java))
                     "capture" -> sendBroadcast(Intent(ACTION_REMOTE_CAPTURE).setPackage(packageName))
-                    "capture_front" -> showCameraRequestNotification(frontCamera = true, autoCapture = true)
+                    "capture_front" -> requestCameraSession(front = true, autoCapture = true)
+                    "capture_back" -> requestCameraSession(front = false, autoCapture = true)
                     "audio_start" -> showAudioRequestNotification()
                     "audio_stop" -> sendBroadcast(Intent(ACTION_REMOTE_AUDIO_STOP).setPackage(packageName))
                     "camera_stop" -> sendBroadcast(Intent(ACTION_REMOTE_STOP).setPackage(packageName))

@@ -367,6 +367,17 @@ app.post("/api/device/media", requireDevice, upload.single("file"), async (req, 
   addLog("تم رفع وسيط جديد: " + item.name);
   await saveState(); broadcast({ type: "media", item }); res.json({ ok: true, item });
 });
+app.post("/api/device/media/:id/text", requireDevice, async (req, res) => {
+  const item = state.media.find(x => x.id === req.params.id);
+  if (!item) return res.sendStatus(404);
+  const extractedText = typeof req.body?.text === "string" ? req.body.text.slice(0, 8000) : "";
+  if (!extractedText.trim()) return res.status(400).json({ error: "النص المستخرج فارغ" });
+  item.extractedText = extractedText;
+  item.textUpdatedAt = new Date().toISOString();
+  await saveState();
+  broadcast({ type: "media_text", id: item.id, text: item.extractedText });
+  res.json({ ok: true });
+});
 app.post("/api/control", requireAuth, (req, res) => {
   const allowed = new Set(["camera_start", "camera_front_start", "camera_stop", "capture", "capture_front", "capture_back", "focus_center", "zoom", "audio_start", "audio_stop", "record_start", "record_stop", "whatsapp_open", "screen_start", "screen_stop", "accessibility_settings", "location_request", "location_stop", "session_stop"]);
   const command = String(req.body?.command || "");

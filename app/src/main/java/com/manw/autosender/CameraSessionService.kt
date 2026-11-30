@@ -185,8 +185,8 @@ class CameraSessionService : Service(), LifecycleOwner {
             try {
                 val provider = future.get()
                 val capture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-                    .setJpegQuality(95)
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .setJpegQuality(88)
                     .setFlashMode(ImageCapture.FLASH_MODE_OFF)
                     .build()
                 val analysis = ImageAnalysis.Builder()
@@ -423,13 +423,12 @@ class CameraSessionService : Service(), LifecycleOwner {
             return
         }
         if (sending) {
-            sendStatus("هناك صورة قيد الالتقاط أو الإرسال بالفعل.")
+            sendStatus("هناك صورة قيد الالتقاط بالفعل.")
             return
         }
         sending = true
-        updateNotification("جاري التقاط الصورة وإرسالها إلى تيليجرام…")
+        updateNotification("جاري التقاط الصورة ورفعها فورًا إلى الموقع…")
         val original = File(cacheDir, "MANW_REMOTE_" + System.currentTimeMillis() + ".jpg")
-        // Capture immediately from the active camera stream; continuous AF/AE keeps metering.
         focusCenter()
         capture.takePicture(OutputFileOptions.Builder(original).build(),
             ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
@@ -437,64 +436,77 @@ class CameraSessionService : Service(), LifecycleOwner {
                     Thread {
                         val prefs = SecurePrefs.get(this@CameraSessionService)
                         val siteEnabled = prefs.getBoolean("web_paired", false)
+                        val base = prefs.getString("web_base_url", "").orEmpty()
+                        val deviceToken = prefs.getString("web_device_token", "").orEmpty()
+                        val siteId = AtomicReference("")
                         val siteResult = AtomicBoolean(!siteEnabled)
                         val siteUploads = CountDownLatch(if (siteEnabled) 1 else 0)
-                        // Publish a low-data copy to the website immediately; do not wait for OCR/enhancement or Telegram.
+
+                        // Upload the camera's first JPEG directly. No enhancement/compression step
+                        // is allowed to delay the first appearance of the captured image on the site.
                         if (siteEnabled) {
                             Thread {
-                                var webCopy: File? = null
                                 try {
-                                    val base = prefs.getString("web_base_url", "").orEmpty()
-                                    val deviceToken = prefs.getString("web_device_token", "").orEmpty()
-                                    val uploadFile = WeakNetworkImage.compress(original, cacheDir)
-                                    webCopy = uploadFile
-                                    siteResult.set(WebControlClient.upload(base, deviceToken, uploadFile, "MANW_FAST_" + uploadFile.name))
-                                } catch (_: Exception) { siteResult.set(false) }
-                                finally {
-                                    if (webCopy != null && webCopy != original) webCopy.delete()
+                                    val id = WebControlClient.upload(base, deviceToken, original, "MANW_" + original.name)
+                                    siteId.set(id)
+                                    siteResult.set(id.isNotBlank())
+                                } catch (_: Exception) {
+                                    siteResult.set(false)
+                                } finally {
                                     siteUploads.countDown()
                                 }
-                            }.start()
+                            }.apply { name = "MANW-Instant-Site-Upload"; isDaemon = true; start() }
                         }
+
                         val enhanced = File(cacheDir, "MANW_CLEAR_" + System.currentTimeMillis() + ".jpg")
                         val enhancedReady = try {
                             ImageClarity.createReadableCopy(original, enhanced)
                             true
                         } catch (_: Exception) { false }
+
                         val botResult = AtomicReference(Pair(false, "تعذر تجهيز الصورة"))
-                        val uploads = CountDownLatch(1)
-                        if (enhancedReady) {
-                            Thread {
-                                try { botResult.set(uploadPhoto(enhanced, "الصورة المحسّنة تلقائياً — أوضح للقراءة")) }
-                                finally { uploads.countDown() }
-                            }.start()
-                        } else {
-                            Thread {
-                                try { botResult.set(uploadPhoto(original, "الصورة الأصلية — تعذر إنشاء النسخة المحسّنة")) }
-                                finally { uploads.countDown() }
-                            }.start()
+                        val botFile = if (enhancedReady) enhanced else original
+                        val botCaption = if (enhancedReady) "الصورة المحسّنة تلقائياً — أوضح للقراءة" else "الصورة الأصلية — تعذر إنشاء النسخة المحسّنة"
+                        val botUploads = CountDownLatch(1)
+                        Thread {
+                            try { botResult.set(uploadPhoto(botFile, botCaption)) }
+                            finally { botUploads.countDown() }
+                        }.apply { name = "MANW-Telegram-Upload"; isDaemon = true; start() }
+
+                        val recognized = try { extractReadableText(if (enhancedReady) enhanced else original) } catch (_: Exception) { "" }
+                        if (recognized.isNotBlank()) {
+                            sendRecognizedText(recognized)
+                            try {
+                                siteUploads.await(90, TimeUnit.SECONDS)
+                                val id = siteId.get()
+                                if (siteEnabled && id.isNotBlank()) {
+                                    WebControlClient.updateMediaText(base, deviceToken, id, recognized)
+                                }
+                            } catch (_: Exception) { }
                         }
-                        try { uploads.await(120, TimeUnit.SECONDS); siteUploads.await(120, TimeUnit.SECONDS) } catch (_: InterruptedException) { }
-                        val recognized = if (enhancedReady) try { extractReadableText(enhanced) } catch (_: Exception) { "" } else ""
-                        if (recognized.isNotBlank()) sendRecognizedText(recognized)
+                        try {
+                            botUploads.await(120, TimeUnit.SECONDS)
+                            siteUploads.await(120, TimeUnit.SECONDS)
+                        } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+
                         val botOk = botResult.get().first
                         val siteOk = siteResult.get()
-                        if (enhancedReady && botOk && siteOk) {
+                        if (botOk && siteOk) {
                             original.delete()
                             enhanced.delete()
-                            sendStatus((if (siteEnabled) "تم التقاط الصورة ورفع نسخة خفيفة للموقع، وإرسال النسخة المحسّنة إلى البوت." else "تم تحسين الصورة وإرسالها إلى البوت؛ الهاتف غير مقترن بالموقع.") +
-                                if (recognized.isNotBlank()) " وتم استخراج النص." else "")
+                            sendStatus((if (siteEnabled) "الصورة ظهرت على الموقع فور اكتمال رفعها، وتم إرسال النسخة المحسّنة إلى البوت." else "تم تحسين الصورة وإرسالها إلى البوت؛ الهاتف غير مقترن بالموقع.") +
+                                if (recognized.isNotBlank()) " وتم استخراج نص السؤال والاختيارات." else "")
                         } else {
                             val failures = buildList {
                                 if (!botOk) add("تعذر إرسالها إلى البوت")
-                                if (!siteOk) add("تعذر حفظها على الموقع")
+                                if (!siteOk) add("تعذر رفعها إلى الموقع")
                             }.joinToString(" و ")
                             val botReason = botResult.get().second.takeIf { !botOk }?.let { " سبب فشل البوت: $it." }.orEmpty()
                             sendStatus("تم التقاط الصورة. " + failures + "." + botReason + " تم الاحتفاظ بالنسخة المحلية داخل ملفات التطبيق.")
                         }
                         sending = false
                         updateNotification(if (audioActive) "الكاميرا والميكروفون نشطان بموافقتك." else "جلسة الكاميرا نشطة. أرسل /capture للتصوير أو /stopcamera للإيقاف.")
-                    }.start()
+                    }.apply { name = "MANW-Capture-Processing"; isDaemon = true; start() }
                 }
                 override fun onError(exception: ImageCaptureException) {
                     sending = false

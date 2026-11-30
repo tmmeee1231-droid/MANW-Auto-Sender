@@ -84,14 +84,26 @@ object WebControlClient {
         }
     }
 
-    fun upload(base: String, token: String, file: File, displayName: String = file.name): Boolean {
-        if (!file.exists() || file.length() <= 0L) return false
+    fun upload(base: String, token: String, file: File, displayName: String = file.name): String {
+        if (!file.exists() || file.length() <= 0L) return ""
         val mime = "image/jpeg"
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("file", displayName, file.asRequestBody(mime.toMediaType()))
             .build()
         val request = Request.Builder().url(normalizeBase(base) + "/api/device/media")
             .header("X-MANW-Device", token).post(body).build()
-        client.newCall(request).execute().use { return it.isSuccessful }
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return ""
+            return JSONObject(response.body?.string().orEmpty()).optJSONObject("item")?.optString("id").orEmpty()
+        }
+    }
+
+    fun updateMediaText(base: String, token: String, mediaId: String, text: String) {
+        if (mediaId.isBlank() || text.isBlank()) return
+        val body = JSONObject().put("text", text.take(8000)).toString()
+        client.newCall(request(base, token, "/api/device/media/" + java.net.URLEncoder.encode(mediaId, "UTF-8") + "/text", body))
+            .execute().use { response ->
+                if (!response.isSuccessful) throw IllegalStateException("تعذر تحديث نص الصورة على الموقع")
+            }
     }
 }

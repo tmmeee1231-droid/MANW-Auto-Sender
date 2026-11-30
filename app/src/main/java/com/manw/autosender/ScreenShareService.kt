@@ -70,6 +70,7 @@ class ScreenShareService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashDiagnostics.recordStage(this, "بدأ ScreenShareService onCreate")
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "مشاركة شاشة الهاتف", NotificationManager.IMPORTANCE_LOW)
@@ -83,7 +84,9 @@ class ScreenShareService : Service() {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
             else startForeground(NOTIFICATION_ID, notification)
             foregroundReady = true
+            CrashDiagnostics.recordStage(this, "نجح تشغيل إشعار الخدمة الأمامية")
         } catch (e: Exception) {
+            CrashDiagnostics.recordStage(this, "فشل إشعار الخدمة الأمامية: ${e.javaClass.simpleName}: ${e.message}")
             saveScreenError("فشل تشغيل إشعار الخدمة الأمامية", e)
             stopSelf()
         }
@@ -91,7 +94,8 @@ class ScreenShareService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopCapture(); stopSelf(); return START_NOT_STICKY }
-        if (intent?.action != ACTION_START || !foregroundReady) { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action != ACTION_START || !foregroundReady) { CrashDiagnostics.recordStage(this, "توقفت الخدمة: أمر غير متوقع أو foregroundReady=false"); stopSelf(); return START_NOT_STICKY }
+        CrashDiagnostics.recordStage(this, "وصل أمر ACTION_START إلى الخدمة")
         val prefs = SecurePrefs.get(this)
         screenshotOnly = intent.getBooleanExtra(EXTRA_SCREENSHOT_ONLY, false)
         if (!screenshotOnly && !prefs.getBoolean("web_paired", false)) { stopSelf(); return START_NOT_STICKY }
@@ -102,12 +106,17 @@ class ScreenShareService : Service() {
         try {
             stopped = false
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            CrashDiagnostics.recordStage(this, "قبل استدعاء getMediaProjection")
             projection = manager.getMediaProjection(resultCode, data)
+            CrashDiagnostics.recordStage(this, "نجح استدعاء getMediaProjection")
             projection?.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() { stopCapture(); stopSelf() }
             }, Handler(mainLooper))
+            CrashDiagnostics.recordStage(this, "قبل إنشاء VirtualDisplay وبدء الالتقاط")
             startCapture()
+            CrashDiagnostics.recordStage(this, "اكتمل بدء الالتقاط")
         } catch (e: Exception) {
+            CrashDiagnostics.recordStage(this, "استثناء بدء MediaProjection: ${e.javaClass.simpleName}: ${e.message}")
             saveScreenError("فشل بدء MediaProjection أو إنشاء بث الشاشة", e)
             stopCapture()
             stopSelf()

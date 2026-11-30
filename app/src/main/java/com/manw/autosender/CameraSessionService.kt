@@ -458,20 +458,20 @@ class CameraSessionService : Service(), LifecycleOwner {
                             }.apply { name = "MANW-Instant-Site-Upload"; isDaemon = true; start() }
                         }
 
+                        // Start Telegram upload with the captured original immediately.
+                        // Image enhancement and OCR run independently and never block sending.
+                        val botResult = AtomicReference(Pair(false, "تعذر إرسال الصورة"))
+                        val botUploads = CountDownLatch(1)
+                        Thread {
+                            try { botResult.set(uploadPhoto(original, "الصورة الأصلية — إرسال فوري بعد الالتقاط")) }
+                            finally { botUploads.countDown() }
+                        }.apply { name = "MANW-Telegram-Instant-Upload"; isDaemon = true; start() }
+
                         val enhanced = File(cacheDir, "MANW_CLEAR_" + System.currentTimeMillis() + ".jpg")
                         val enhancedReady = try {
                             ImageClarity.createReadableCopy(original, enhanced)
                             true
                         } catch (_: Exception) { false }
-
-                        val botResult = AtomicReference(Pair(false, "تعذر تجهيز الصورة"))
-                        val botFile = if (enhancedReady) enhanced else original
-                        val botCaption = if (enhancedReady) "الصورة المحسّنة تلقائياً — أوضح للقراءة" else "الصورة الأصلية — تعذر إنشاء النسخة المحسّنة"
-                        val botUploads = CountDownLatch(1)
-                        Thread {
-                            try { botResult.set(uploadPhoto(botFile, botCaption)) }
-                            finally { botUploads.countDown() }
-                        }.apply { name = "MANW-Telegram-Upload"; isDaemon = true; start() }
 
                         val recognized = try { extractReadableText(if (enhancedReady) enhanced else original) } catch (_: Exception) { "" }
                         if (recognized.isNotBlank()) {

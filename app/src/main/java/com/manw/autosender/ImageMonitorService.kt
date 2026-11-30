@@ -54,6 +54,7 @@ class ImageMonitorService : Service() {
     @Volatile private var polling = false
     @Volatile private var websitePolling = false
     @Volatile private var destroyed = false
+    @Volatile private var lastWebLatencyMs = 0L
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -482,7 +483,27 @@ class ImageMonitorService : Service() {
         try {
             val batteryManager = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
             val battery = batteryManager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
-            WebControlClient.heartbeat(base, deviceToken, battery, prefs.getBoolean("camera_active", false), isRemoteAccessibilityEnabled())
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val active = cm.activeNetwork
+            val caps = active?.let { cm.getNetworkCapabilities(it) }
+            val networkType = when {
+                caps == null -> "غير متصل"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "بيانات الهاتف"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                else -> "اتصال آخر"
+            }
+            val signal = caps?.signalStrength?.takeIf { it != Int.MIN_VALUE }
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            WebControlClient.heartbeat(
+                base, deviceToken, battery, prefs.getBoolean("camera_active", false), isRemoteAccessibilityEnabled(),
+                networkType,
+                caps?.linkDownstreamBandwidthKbps ?: 0,
+                caps?.linkUpstreamBandwidthKbps ?: 0,
+                signal,
+                lastWebLatencyMs
+            )
+            lastWebLatencyMs = (android.os.SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
             WebControlClient.pollCommands(base, deviceToken).forEach { remote ->
                 when (remote.command) {
                     "camera_start" -> requestCameraSession(front = false)

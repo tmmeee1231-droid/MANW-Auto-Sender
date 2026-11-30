@@ -17,6 +17,7 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * User-started, visible location sharing. It can only start from LocationConsentActivity,
@@ -32,6 +33,7 @@ class LiveLocationService : Service(), LocationListener {
 
     private var manager: LocationManager? = null
     @Volatile private var lastSentAt = 0L
+    private val uploadInProgress = AtomicBoolean(false)
 
     override fun onCreate() {
         super.onCreate()
@@ -92,6 +94,7 @@ class LiveLocationService : Service(), LocationListener {
         val now = System.currentTimeMillis()
         if (now - lastSentAt < 4500L) return
         lastSentAt = now
+        if (!uploadInProgress.compareAndSet(false, true)) return
         Thread {
             try {
                 val prefs = SecurePrefs.get(applicationContext)
@@ -102,6 +105,7 @@ class LiveLocationService : Service(), LocationListener {
                     WebControlClient.publishLocation(base, token, location.latitude, location.longitude, location.accuracy, location.time)
                 }
             } catch (_: Exception) { }
+            finally { uploadInProgress.set(false) }
         }.start()
     }
 
@@ -113,7 +117,7 @@ class LiveLocationService : Service(), LocationListener {
     override fun onDestroy() {
         try { manager?.removeUpdates(this) } catch (_: Exception) { }
         manager = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopForeground(true)
         super.onDestroy()
     }
 

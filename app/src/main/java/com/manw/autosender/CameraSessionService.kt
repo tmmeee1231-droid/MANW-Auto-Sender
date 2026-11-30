@@ -473,7 +473,7 @@ class CameraSessionService : Service(), LifecycleOwner {
                             finally { botUploads.countDown() }
                         }.apply { name = "MANW-Telegram-Upload"; isDaemon = true; start() }
 
-                        val recognized = if (enhancedReady) try { extractReadableText(enhanced) } catch (_: Exception) { "" } else ""
+                        val recognized = try { extractReadableText(if (enhancedReady) enhanced else original) } catch (_: Exception) { "" }
                         if (recognized.isNotBlank()) {
                             sendRecognizedText(recognized)
                             try {

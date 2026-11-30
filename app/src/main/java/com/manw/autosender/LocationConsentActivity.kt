@@ -23,8 +23,8 @@ class LocationConsentActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private var liveRequested = false
     private val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (hasLocationPermission()) {
             if (liveRequested) startLiveLocation() else getOneLocation()
         } else status.text = "لم تمنح إذن الموقع؛ لم تتم مشاركة أي موقع."
     }
@@ -42,7 +42,7 @@ class LocationConsentActivity : AppCompatActivity() {
         root.addView(status); root.addView(once); root.addView(live); root.addView(reject); setContentView(root)
         once.setOnClickListener {
             liveRequested = false
-            if (hasLocationPermission()) getOneLocation() else permission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (hasLocationPermission()) getOneLocation() else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
         live.setOnClickListener {
             liveRequested = true

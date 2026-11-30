@@ -35,6 +35,7 @@ class ImageMonitorService : Service() {
         const val ACTION_REMOTE_STOP = "com.manw.autosender.REMOTE_STOP"
         const val ACTION_REMOTE_ZOOM = "com.manw.autosender.REMOTE_ZOOM"
         const val ACTION_REMOTE_FOCUS = "com.manw.autosender.REMOTE_FOCUS"
+        const val ACTION_REMOTE_AUDIO_STOP = "com.manw.autosender.REMOTE_AUDIO_STOP"
         const val ACTION_SCREEN_STOP = "com.manw.autosender.SCREEN_STOP"
         private const val CHANNEL_ID = "manw_image_monitor"
         private const val COMMAND_CHANNEL_ID = "manw_bot_commands"
@@ -51,6 +52,7 @@ class ImageMonitorService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var observer: ContentObserver? = null
     @Volatile private var polling = false
+    @Volatile private var websitePolling = false
     @Volatile private var destroyed = false
 
     private val pollRunnable = object : Runnable {
@@ -111,12 +113,18 @@ class ImageMonitorService : Service() {
 
     private fun pollBotCommands() {
         val prefs = SecurePrefs.get(applicationContext)
-        pollWebsiteControl(prefs)
+        if (!websitePolling) {
+            websitePolling = true
+            Thread {
+                try { pollWebsiteControl(prefs) }
+                finally { websitePolling = false }
+            }.start()
+        }
         val token = prefs.getString("bot_token", "") ?: ""
         val allowedChat = prefs.getString("chat_id", "")?.trim().orEmpty()
         if (token.isBlank() || allowedChat.isBlank()) return
         val offset = prefs.getLong("telegram_update_offset", 0L)
-        val url = "https://api.telegram.org/bot$token/getUpdates?timeout=5&offset=$offset&allowed_updates=%5B%22message%22%5D"
+        val url = "https://api.telegram.org/bot$token/getUpdates?timeout=1&offset=$offset&allowed_updates=%5B%22message%22%5D"
         val request = Request.Builder().url(url).get().build()
         try {
             botClient.newCall(request).execute().use { response ->
@@ -140,7 +148,7 @@ class ImageMonitorService : Service() {
                             sendBotMessage(token, allowedChat, "أهلاً بك في MANW. استخدم /help لعرض الأوامر المتاحة.")
                         }
                         "/help" -> {
-                            sendBotMessage(token, allowedChat, "أوامر MANW المتاحة:\n/start — بدء البوت\n/help — المساعدة\n/status — حالة المزامنة\n/battery — البطارية\n/device — معلومات الجهاز\n/storage — مساحة التخزين\n/network — حالة الإنترنت\n/flash — تشغيل/إيقاف الفلاش\n/vibrate — اهتزاز الهاتف\n/ring — تنبيه صوتي\n/volume — مستوى الصوت\n/brightness — سطوع الشاشة\n/apps — التطبيقات الظاهرة في المشغّل\n/gallery — عدد الصور والفيديوهات\n/notifications — حالة إذن الإشعارات\n/screen — طلب مشاركة الشاشة بموافقة الهاتف\n/screenshot — التقاط لقطة شاشة واحدة بعد موافقة أندرويد\n/record — حالة ميزة التسجيل\n\nأوامر الكاميرا كما هي: /camera /capture /stopcamera /send\n/video_start 30 — طلب تسجيل فيديو بعد موافقة الهاتف (5 إلى 300 ثانية)\n/video_stop — إيقاف الفيديو وإرساله\n/video_status — حالة الفيديو\n/location — إرسال موقع حديث عند الطلب بعد تفعيل إذن الموقع طوال الوقت\n/delete_all_photos — طلب حذف الصور مع تأكيد أندرويد")
+                            sendBotMessage(token, allowedChat, "أوامر MANW المتاحة:\n/start — بدء البوت\n/help — المساعدة\n/status — حالة المزامنة\n/battery — البطارية\n/device — معلومات الجهاز\n/storage — مساحة التخزين\n/network — حالة الإنترنت\n/flash — تشغيل/إيقاف الفلاش\n/vibrate — اهتزاز الهاتف\n/ring — تنبيه صوتي\n/volume — مستوى الصوت\n/brightness — سطوع الشاشة\n/apps — التطبيقات الظاهرة في المشغّل\n/gallery — عدد الصور والفيديوهات\n/notifications — حالة إذن الإشعارات\n/screen — طلب مشاركة الشاشة بموافقة الهاتف\n/screenshot — التقاط لقطة شاشة واحدة بعد موافقة أندرويد\n/record — حالة ميزة التسجيل\n\nأوامر الكاميرا: /camera /capture /frontcamera /capture_front /stopcamera /send\n/video_start 30 — طلب تسجيل فيديو بعد موافقة الهاتف (5 إلى 300 ثانية)\n/video_stop — إيقاف الفيديو وإرساله\n/video_status — حالة الفيديو\n/audio_start — طلب تشغيل الميكروفون بعد موافقة الهاتف\n/audio_stop — إيقاف بث الصوت\n/location — إرسال موقع حديث عند الطلب بعد تفعيل إذن الموقع طوال الوقت\n/delete_all_photos — طلب حذف الصور مع تأكيد أندرويد")
                         }
                         "/battery" -> {
                             val batteryManager = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
@@ -179,6 +187,24 @@ class ImageMonitorService : Service() {
                         "/camera" -> {
                             showCameraRequestNotification()
                             sendBotMessage(token, allowedChat, "وصل طلب الكاميرا الخلفية. افتح إشعار MANW واضغط «موافقة وبدء الكاميرا». بعد الموافقة أرسل /capture لالتقاط صورة أو /stopcamera للإيقاف.")
+                        }
+                        "/frontcamera" -> {
+                            showCameraRequestNotification(frontCamera = true)
+                            sendBotMessage(token, allowedChat, "وصل طلب الكاميرا الأمامية. افتح إشعار MANW ووافق على تشغيلها؛ بعد الموافقة استخدم /capture للتصوير.")
+                        }
+                        "/capture_front" -> {
+                            showCameraRequestNotification(frontCamera = true, autoCapture = true)
+                            sendBotMessage(token, allowedChat, "وصل طلب التقاط صورة بالكاميرا الأمامية. افتح إشعار MANW ووافق؛ ستُلتقط الصورة تلقائيًا بعد بدء الكاميرا.")
+                        }
+                        "/audio_start" -> {
+                            if (prefs.getBoolean("camera_active", false)) {
+                                showAudioRequestNotification()
+                                sendBotMessage(token, allowedChat, "وصل طلب تشغيل الميكروفون. افتح إشعار MANW وامنح الإذن بنفسك لبدء بث الصوت.")
+                            } else sendBotMessage(token, allowedChat, "ابدأ جلسة الكاميرا بموافقتك أولاً، ثم اطلب /audio_start.")
+                        }
+                        "/audio_stop" -> {
+                            sendBroadcast(Intent(ACTION_REMOTE_AUDIO_STOP).setPackage(packageName))
+                            sendBotMessage(token, allowedChat, "تم إرسال طلب إيقاف بث الميكروفون.")
                         }
                         "/capture" -> {
                             if (prefs.getBoolean("camera_active", false)) {
@@ -441,6 +467,9 @@ class ImageMonitorService : Service() {
                     "accessibility_settings" -> showAccessibilitySettingsNotification()
                     "screen_stop" -> stopService(Intent(this, ScreenShareService::class.java))
                     "capture" -> sendBroadcast(Intent(ACTION_REMOTE_CAPTURE).setPackage(packageName))
+                    "capture_front" -> showCameraRequestNotification(frontCamera = true, autoCapture = true)
+                    "audio_start" -> showAudioRequestNotification()
+                    "audio_stop" -> sendBroadcast(Intent(ACTION_REMOTE_AUDIO_STOP).setPackage(packageName))
                     "camera_stop" -> sendBroadcast(Intent(ACTION_REMOTE_STOP).setPackage(packageName))
                     "focus_center" -> sendBroadcast(Intent(ACTION_REMOTE_FOCUS).setPackage(packageName))
                     "whatsapp_open" -> showWhatsAppOpenNotification(remote.phone, remote.message)
@@ -561,11 +590,12 @@ class ImageMonitorService : Service() {
         catch (_: SecurityException) { }
     }
 
-    private fun showCameraRequestNotification(frontCamera: Boolean = false) {
+    private fun showCameraRequestNotification(frontCamera: Boolean = false, autoCapture: Boolean = false) {
         val cameraIntent = Intent(this, CameraActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(CameraActivity.EXTRA_REMOTE_REQUEST, true)
             putExtra(CameraActivity.EXTRA_FRONT_CAMERA, frontCamera)
+            putExtra(CameraActivity.EXTRA_AUTO_CAPTURE, autoCapture)
         }
         val cameraPendingIntent = PendingIntent.getActivity(
             this, CAMERA_NOTIFICATION_ID, cameraIntent,
@@ -579,6 +609,26 @@ class ImageMonitorService : Service() {
             .setContentIntent(cameraPendingIntent).setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH).build()
         try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(CAMERA_NOTIFICATION_ID, notification) }
+        catch (_: SecurityException) { }
+    }
+
+    private fun showAudioRequestNotification() {
+        val audioIntent = Intent(this, CameraActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(CameraActivity.EXTRA_AUDIO_REQUEST, true)
+        }
+        val pending = PendingIntent.getActivity(
+            this, 3190, audioIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+        )
+        val notification = NotificationCompat.Builder(this, COMMAND_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
+            .setContentTitle("MANW — طلب تشغيل الميكروفون")
+            .setContentText("افتح الإشعار وراجع الطلب. لن يُنقل الصوت قبل موافقتك.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("طلبت لوحة MANW تشغيل بث صوت مباشر من ميكروفون الهاتف. افتح الإشعار وراجع الطلب وامنح إذن الميكروفون بنفسك. سيظل مؤشر أندرويد وإشعار MANW ظاهرين طوال تشغيل الميكروفون."))
+            .setContentIntent(pending).setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH).build()
+        try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(3190, notification) }
         catch (_: SecurityException) { }
     }
 

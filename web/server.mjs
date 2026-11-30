@@ -355,7 +355,7 @@ app.post("/api/device/media", requireDevice, upload.single("file"), async (req, 
   await saveState(); broadcast({ type: "media", item }); res.json({ ok: true, item });
 });
 app.post("/api/control", requireAuth, (req, res) => {
-  const allowed = new Set(["camera_start", "camera_front_start", "camera_stop", "capture", "focus_center", "zoom", "record_start", "record_stop", "whatsapp_open", "screen_start", "screen_stop", "accessibility_settings", "location_request"]);
+  const allowed = new Set(["camera_start", "camera_front_start", "camera_stop", "capture", "capture_front", "focus_center", "zoom", "audio_start", "audio_stop", "record_start", "record_stop", "whatsapp_open", "screen_start", "screen_stop", "accessibility_settings", "location_request"]);
   const command = String(req.body?.command || "");
   if (!allowed.has(command)) return res.status(400).json({ error: "أمر غير مدعوم" });
   if (!state.paired) return res.status(409).json({ error: "اربط الهاتف أولاً من التطبيق" });
@@ -373,10 +373,22 @@ app.post("/api/control", requireAuth, (req, res) => {
     payload.message = message;
   }
   const queuedCommand = command === "zoom" ? "zoom:" + payload.value : command;
-  commands.push({ id: randomBytes(8).toString("hex"), command: queuedCommand, ...payload, createdAt: new Date().toISOString() });
+  const realtimeCommands = new Set(["capture", "camera_stop", "focus_center", "zoom", "audio_stop"]);
+  let delivered = false;
+  if (realtimeCommands.has(command)) {
+    const message = JSON.stringify({ type: "remote_command", command: queuedCommand });
+    for (const device of deviceSockets) {
+      if (device.readyState === 1) {
+        try { device.send(message); delivered = true; } catch {}
+      }
+    }
+  }
+  if (!delivered) {
+    commands.push({ id: randomBytes(8).toString("hex"), command: queuedCommand, ...payload, createdAt: new Date().toISOString() });
+  }
   addLog("إرسال أمر إلى الهاتف: " + command);
   broadcast({ type: "command", command });
-  res.json({ ok: true, queued: true });
+  res.json({ ok: true, queued: !delivered, delivered });
 });
 app.get("/api/events", requireAuth, (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
@@ -426,6 +438,10 @@ server.on("upgrade", (req, socket, head) => {
           try {
             const msg = JSON.parse(data.toString());
             if ((msg.type === "frame" || msg.type === "screen_frame") && typeof msg.jpeg === "string" && msg.jpeg.length < 2_000_000) broadcast({ type: "frame", source: msg.type, jpeg: msg.jpeg });
+            if (msg.type === "audio_frame" && typeof msg.pcm === "string" && msg.pcm.length > 0 && msg.pcm.length < 20_000) {
+              broadcast({ type: "audio_frame", pcm: msg.pcm, sampleRate: 16000 });
+            }
+            if (msg.type === "audio_status") broadcast({ type: "audio_status", active: !!msg.active });
             if (msg.type === "remote_input_result") broadcast({ type: "remote_input_result", accepted: !!msg.accepted, action: String(msg.action || ""), reason: String(msg.reason || "") });
             if (msg.type === "status") { state.lastSeen = new Date().toISOString(); state.cameraActive = !!msg.cameraActive; if (typeof msg.accessibilityEnabled === "boolean") state.accessibilityEnabled = msg.accessibilityEnabled; if (Number.isFinite(msg.battery)) state.battery = msg.battery; saveState().catch(() => {}); }
           } catch {}

@@ -42,7 +42,10 @@ class ScreenShareService : Service() {
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
     private var socket: WebSocket? = null
-    private var socketConnecting = false
+    @Volatile private var socketConnecting = false
+    private var reconnectAttempts = 0
+    private val reconnectHandler = Handler(mainLooper)
+    private val reconnectRunnable = Runnable { if (!stopped) connectSocket() }
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
     private val sending = AtomicBoolean(false)
@@ -143,6 +146,7 @@ class ScreenShareService : Service() {
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 socketConnecting = false
+                reconnectAttempts = 0
                 webSocket.send(JSONObject().put("type", "status").put("screenActive", true).toString())
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -164,12 +168,22 @@ class ScreenShareService : Service() {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 if (socket === webSocket) socket = null
                 socketConnecting = false
+                scheduleReconnect()
             }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (socket === webSocket) socket = null
                 socketConnecting = false
+                scheduleReconnect()
             }
         })
+    }
+
+    private fun scheduleReconnect() {
+        if (stopped || screenshotOnly) return
+        reconnectHandler.removeCallbacks(reconnectRunnable)
+        val delay = (1000L shl reconnectAttempts.coerceAtMost(4)).coerceAtMost(15000L)
+        reconnectAttempts = (reconnectAttempts + 1).coerceAtMost(5)
+        reconnectHandler.postDelayed(reconnectRunnable, delay)
     }
 
     private fun sendFrame(bytes: ByteArray) {
@@ -216,6 +230,8 @@ class ScreenShareService : Service() {
     private fun stopCapture() {
         if (stopped) return
         stopped = true
+        reconnectHandler.removeCallbacks(reconnectRunnable)
+        socketConnecting = false
         try { display?.release() } catch (_: Exception) {}
         display = null
         try { reader?.close() } catch (_: Exception) {}

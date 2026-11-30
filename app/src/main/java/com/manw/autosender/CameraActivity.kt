@@ -35,6 +35,11 @@ class CameraActivity : AppCompatActivity() {
         else statusLabel.text = "لم تمنح إذن الكاميرا؛ لم يبدأ التصوير."
     }
 
+    private val audioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startApprovedAudio()
+        else statusLabel.text = "لم تمنح إذن الميكروفون؛ لم يبدأ نقل الصوت."
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         useFrontCamera = intent.getBooleanExtra(EXTRA_FRONT_CAMERA, false)

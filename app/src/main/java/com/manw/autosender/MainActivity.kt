@@ -351,6 +351,33 @@ class MainActivity : AppCompatActivity() {
         val last = prefs.getString("last_result", null)
         if (!error.isNullOrBlank()) root.addView(label("آخر خطأ: " + error))
         if (!last.isNullOrBlank()) root.addView(label("آخر نتيجة: " + last))
+        val crashReportButton = Button(this).apply { text = "عرض تقرير تشخيص انهيار التطبيق" }
+        root.addView(crashReportButton)
+        crashReportButton.setOnClickListener {
+            val report = buildString {
+                append("آخر مرحلة مسجلة: ").append(CrashDiagnostics.stage(this@MainActivity))
+                append("\\n\\n")
+                val crash = CrashDiagnostics.crash(this@MainActivity)
+                append(if (crash.isBlank()) "لم يُسجل انهيار Java/Kotlin حتى الآن." else crash)
+            }
+            val details = TextView(this).apply {
+                text = report
+                textSize = 13f
+                setTextColor(0xFFF4F4F5.toInt())
+                setTextIsSelectable(true)
+                setPadding(24, 16, 24, 16)
+            }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("تقرير تشخيص MANW")
+                .setView(ScrollView(this).apply { addView(details) })
+                .setNegativeButton("إغلاق", null)
+                .setPositiveButton("نسخ التقرير") { _, _ ->
+                    val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MANW crash report", report))
+                    toast("تم نسخ التقرير")
+                }
+                .show()
+        }
     }
 
 

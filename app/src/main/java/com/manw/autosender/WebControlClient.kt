@@ -42,9 +42,19 @@ object WebControlClient {
         return builder.build()
     }
 
-    fun heartbeat(base: String, token: String, battery: Int, cameraActive: Boolean, accessibilityEnabled: Boolean) {
+    fun heartbeat(
+        base: String, token: String, battery: Int, cameraActive: Boolean, accessibilityEnabled: Boolean,
+        networkType: String = "غير متاح", downstreamKbps: Int = 0, upstreamKbps: Int = 0,
+        signalDbm: Int? = null, latencyMs: Long = 0L
+    ) {
+        val network = JSONObject()
+            .put("type", networkType.take(32))
+            .put("downstreamKbps", downstreamKbps.coerceAtLeast(0))
+            .put("upstreamKbps", upstreamKbps.coerceAtLeast(0))
+            .put("signalDbm", signalDbm ?: JSONObject.NULL)
+            .put("latencyMs", latencyMs.coerceAtLeast(0L))
         val body = JSONObject().put("battery", battery).put("cameraActive", cameraActive)
-            .put("accessibilityEnabled", accessibilityEnabled).toString()
+            .put("accessibilityEnabled", accessibilityEnabled).put("network", network).toString()
         client.newCall(request(base, token, "/api/device/heartbeat", body)).execute().close()
     }
 

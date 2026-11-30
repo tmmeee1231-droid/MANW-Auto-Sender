@@ -356,7 +356,7 @@ class MainActivity : AppCompatActivity() {
         crashReportButton.setOnClickListener {
             val report = buildString {
                 append("آخر مرحلة مسجلة: ").append(CrashDiagnostics.stage(this@MainActivity))
-                append("\\n\\n")
+                append("\n\n")
                 val crash = CrashDiagnostics.crash(this@MainActivity)
                 append(if (crash.isBlank()) "لم يُسجل انهيار Java/Kotlin حتى الآن." else crash)
             }

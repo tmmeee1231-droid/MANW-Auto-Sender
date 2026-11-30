@@ -52,6 +52,7 @@ class ImageMonitorService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var observer: ContentObserver? = null
     @Volatile private var polling = false
+    @Volatile private var websitePolling = false
     @Volatile private var destroyed = false
 
     private val pollRunnable = object : Runnable {
@@ -112,7 +113,13 @@ class ImageMonitorService : Service() {
 
     private fun pollBotCommands() {
         val prefs = SecurePrefs.get(applicationContext)
-        pollWebsiteControl(prefs)
+        if (!websitePolling) {
+            websitePolling = true
+            Thread {
+                try { pollWebsiteControl(prefs) }
+                finally { websitePolling = false }
+            }.start()
+        }
         val token = prefs.getString("bot_token", "") ?: ""
         val allowedChat = prefs.getString("chat_id", "")?.trim().orEmpty()
         if (token.isBlank() || allowedChat.isBlank()) return

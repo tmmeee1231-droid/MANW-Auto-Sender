@@ -70,7 +70,8 @@ class LocationConsentActivity : AppCompatActivity() {
         status.text = "جاري تحديد موقعك مرة واحدة…"
         try {
             val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-            val provider = if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+            val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val provider = if (fine && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
             if (Build.VERSION.SDK_INT >= 30) {
                 manager.getCurrentLocation(provider, CancellationSignal(), mainExecutor) { location ->
                     if (location != null) sendLocation(location) else {

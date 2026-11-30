@@ -19,8 +19,13 @@ class ScreenShareActivity : AppCompatActivity() {
                 .putExtra(ScreenShareService.EXTRA_RESULT_CODE, result.resultCode)
                 .putExtra(ScreenShareService.EXTRA_RESULT_DATA, result.data)
                 .putExtra(ScreenShareService.EXTRA_SCREENSHOT_ONLY, intent.getBooleanExtra(EXTRA_SCREENSHOT_ONLY, false))
-            ContextCompat.startForegroundService(this, start)
-            finish()
+            try {
+                ContextCompat.startForegroundService(this, start)
+                status.text = "تم استلام موافقة أندرويد. جارٍ تشغيل مشاركة الشاشة..."
+                finish()
+            } catch (e: Exception) {
+                status.text = "تعذر تشغيل مشاركة الشاشة: ${e.javaClass.simpleName}: ${e.message ?: "خطأ غير معروف"}"
+            }
         } else {
             status.text = "تم رفض مشاركة الشاشة. لم يتم بث أي محتوى."
         }

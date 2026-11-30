@@ -71,6 +71,7 @@ try {
 if (!state.media) state.media = [];
 if (!Array.isArray(state.logs)) state.logs = [];
 if (!state.background || typeof state.background !== "object") state.background = null;
+if (!state.network || typeof state.network !== "object") state.network = null;
 // One-time administrator password rotation, supplied only through Railway's secret environment variables.
 const requestedAdminPassword = process.env.MANW_RESET_ADMIN_PASSWORD;
 if (requestedAdminPassword && requestedAdminPassword.length >= 10 && state.passwordResetMarker !== "manw-black-gate-v1") {
@@ -156,6 +157,7 @@ app.get("/api/status", requireAuth, (req, res) => res.json({
   cameraActive: !!state.cameraActive,
   accessibilityEnabled: !!state.accessibilityEnabled,
   battery: state.battery,
+  network: state.network || null,
   mediaCount: state.media.length,
   serverTime: new Date().toISOString()
 }));
@@ -342,6 +344,17 @@ app.post("/api/device/heartbeat", requireDevice, async (req, res) => {
   if (Number.isFinite(req.body?.battery)) state.battery = Math.max(0, Math.min(100, req.body.battery));
   if (typeof req.body?.cameraActive === "boolean") state.cameraActive = req.body.cameraActive;
   if (typeof req.body?.accessibilityEnabled === "boolean") state.accessibilityEnabled = req.body.accessibilityEnabled;
+  const n = req.body?.network;
+  if (n && typeof n === "object") {
+    state.network = {
+      type: typeof n.type === "string" ? n.type.slice(0, 32) : "غير متاح",
+      downstreamKbps: Number.isFinite(n.downstreamKbps) ? Math.max(0, Math.min(10000000, n.downstreamKbps)) : 0,
+      upstreamKbps: Number.isFinite(n.upstreamKbps) ? Math.max(0, Math.min(10000000, n.upstreamKbps)) : 0,
+      signalDbm: Number.isFinite(n.signalDbm) ? Math.max(-160, Math.min(0, n.signalDbm)) : null,
+      latencyMs: Number.isFinite(n.latencyMs) ? Math.max(0, Math.min(120000, n.latencyMs)) : 0,
+      updatedAt: new Date().toISOString()
+    };
+  }
   await saveState(); broadcast({ type: "status" }); res.json({ ok: true });
 });
 app.get("/api/device/commands", requireDevice, (_req, res) => {
@@ -355,7 +368,7 @@ app.post("/api/device/media", requireDevice, upload.single("file"), async (req, 
   await saveState(); broadcast({ type: "media", item }); res.json({ ok: true, item });
 });
 app.post("/api/control", requireAuth, (req, res) => {
-  const allowed = new Set(["camera_start", "camera_front_start", "camera_stop", "capture", "capture_front", "capture_back", "focus_center", "zoom", "audio_start", "audio_stop", "record_start", "record_stop", "whatsapp_open", "screen_start", "screen_stop", "accessibility_settings", "location_request", "session_stop"]);
+  const allowed = new Set(["camera_start", "camera_front_start", "camera_stop", "capture", "capture_front", "capture_back", "focus_center", "zoom", "audio_start", "audio_stop", "record_start", "record_stop", "whatsapp_open", "screen_start", "screen_stop", "accessibility_settings", "location_request", "location_stop", "session_stop"]);
   const command = String(req.body?.command || "");
   if (!allowed.has(command)) return res.status(400).json({ error: "أمر غير مدعوم" });
   if (!state.paired) return res.status(409).json({ error: "اربط الهاتف أولاً من التطبيق" });
@@ -373,7 +386,7 @@ app.post("/api/control", requireAuth, (req, res) => {
     payload.message = message;
   }
   const queuedCommand = command === "zoom" ? "zoom:" + payload.value : command;
-  const realtimeCommands = new Set(["capture", "camera_stop", "focus_center", "zoom", "audio_stop", "session_stop"]);
+  const realtimeCommands = new Set(["capture", "camera_stop", "focus_center", "zoom", "audio_stop", "location_stop", "session_stop"]);
   let delivered = false;
   if (realtimeCommands.has(command)) {
     const message = JSON.stringify({ type: "remote_command", command: queuedCommand });

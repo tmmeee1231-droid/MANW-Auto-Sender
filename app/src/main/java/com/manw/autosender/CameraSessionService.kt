@@ -269,12 +269,19 @@ class CameraSessionService : Service(), LifecycleOwner {
                                         stopSelf()
                                     }
                                     "focus_center" -> focusCenter()
-                                    "audio_stop" -> stopAudioCapture()
-                                    else -> if (command.startsWith("zoom:")) {
+                                    else -> if (command.startsWith("focus_point:")) {
+                                        val parts = command.split(":")
+                                        if (parts.size == 3) {
+                                            val x = parts[1].toFloatOrNull()
+                                            val y = parts[2].toFloatOrNull()
+                                            if (x != null && y != null) focusAt(x, y)
+                                        }
+                                    } else if (command.startsWith("zoom:")) {
                                         command.substringAfter(":").toFloatOrNull()?.let {
                                             cameraControl?.setLinearZoom(it.coerceIn(0f, 1f))
                                         }
                                     }
+                                    "audio_stop" -> stopAudioCapture()
                                 }
                             }
                         } catch (_: Exception) { }

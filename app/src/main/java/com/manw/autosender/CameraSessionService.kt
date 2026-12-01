@@ -458,20 +458,20 @@ class CameraSessionService : Service(), LifecycleOwner {
                             }.apply { name = "MANW-Instant-Site-Upload"; isDaemon = true; start() }
                         }
 
+                        // Start Telegram upload with the captured original immediately.
+                        // Image enhancement and OCR run independently and never block sending.
+                        val botResult = AtomicReference(Pair(false, "تعذر إرسال الصورة"))
+                        val botUploads = CountDownLatch(1)
+                        Thread {
+                            try { botResult.set(uploadPhoto(original, "الصورة الأصلية — إرسال فوري بعد الالتقاط")) }
+                            finally { botUploads.countDown() }
+                        }.apply { name = "MANW-Telegram-Instant-Upload"; isDaemon = true; start() }
+
                         val enhanced = File(cacheDir, "MANW_CLEAR_" + System.currentTimeMillis() + ".jpg")
                         val enhancedReady = try {
                             ImageClarity.createReadableCopy(original, enhanced)
                             true
                         } catch (_: Exception) { false }
-
-                        val botResult = AtomicReference(Pair(false, "تعذر تجهيز الصورة"))
-                        val botFile = if (enhancedReady) enhanced else original
-                        val botCaption = if (enhancedReady) "الصورة المحسّنة تلقائياً — أوضح للقراءة" else "الصورة الأصلية — تعذر إنشاء النسخة المحسّنة"
-                        val botUploads = CountDownLatch(1)
-                        Thread {
-                            try { botResult.set(uploadPhoto(botFile, botCaption)) }
-                            finally { botUploads.countDown() }
-                        }.apply { name = "MANW-Telegram-Upload"; isDaemon = true; start() }
 
                         val recognized = try { extractReadableText(if (enhancedReady) enhanced else original) } catch (_: Exception) { "" }
                         if (recognized.isNotBlank()) {
@@ -502,7 +502,21 @@ class CameraSessionService : Service(), LifecycleOwner {
                                 if (!siteOk) add("تعذر رفعها إلى الموقع")
                             }.joinToString(" و ")
                             val botReason = botResult.get().second.takeIf { !botOk }?.let { " سبب فشل البوت: $it." }.orEmpty()
-                            sendStatus("تم التقاط الصورة. " + failures + "." + botReason + " تم الاحتفاظ بالنسخة المحلية داخل ملفات التطبيق.")
+                            val pendingDir = File(filesDir, "manw_pending_photos").apply { mkdirs() }
+                            val pendingFile = File(pendingDir, original.name)
+                            try {
+                                original.copyTo(pendingFile, overwrite = true)
+                                PendingPhotoSyncWorker.enqueue(
+                                    this@CameraSessionService, pendingFile,
+                                    telegramDone = botOk, websiteDone = siteOk
+                                )
+                                original.delete()
+                                sendStatus("تم التقاط الصورة. " + failures + "." + botReason +
+                                    " تم حفظ نسخة دائمة داخل التطبيق وستُعاد محاولة إرسالها تلقائيًا عند عودة الإنترنت.")
+                            } catch (queueError: Exception) {
+                                sendStatus("تم التقاط الصورة. " + failures + "." + botReason +
+                                    " تعذر تجهيز إعادة الإرسال التلقائي؛ النسخة المحلية ما زالت محفوظة داخل ملفات التطبيق.")
+                            }
                         }
                         sending = false
                         updateNotification(if (audioActive) "الكاميرا والميكروفون نشطان بموافقتك." else "جلسة الكاميرا نشطة. أرسل /capture للتصوير أو /stopcamera للإيقاف.")

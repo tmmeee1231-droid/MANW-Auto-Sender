@@ -136,6 +136,14 @@ a{color:#ff8295}
 </div><p class="muted">السرعات المعروضة تقديرات من اتصال أندرويد، وزمن الاستجابة هو وقت وصول آخر نبضة من الهاتف إلى الموقع والعودة. القيم تتحدث تلقائيًا.</p></section>
 <div class="layout">
 <section class="panel"><h2 class="section-title">◉ كاميرا الهاتف والتقاط الصور</h2><div class="stream" id="cameraStream"><button class="expand-btn secondary" id="cameraExpand" type="button">⛶ ملء الشاشة</button><span id="liveBadge" class="live hidden">LIVE</span><img id="frame" class="hidden" alt="معاينة الكاميرا"><div id="streamPlaceholder" class="placeholder">☠<br><br>في انتظار إطارات الكاميرا<br><small>اربط الهاتف ووافق على جلسة الكاميرا من إشعار التطبيق.</small></div></div>
+<section class="panel" id="textUltraPanel" style="margin-top:14px">
+<h2 class="section-title">▣ MANW TEXT ULTRA — معالج المستندات</h2>
+<p class="muted">ارفع صورة ورقة أو شاشة. المعالجة تتم داخل المتصفح على جهازك، وتحتفظ بالأصل دون تعديل.</p>
+<div class="actions"><input id="textUltraFile" type="file" accept="image/*" style="max-width:100%"><button id="textUltraRun" type="button" disabled>⚡ تحسين وضوح الحروف</button><button id="textUltraReset" type="button" class="secondary" disabled>إعادة للأصل</button><button id="textUltraDownload" type="button" class="secondary" disabled>تنزيل الصورة المحسّنة</button></div>
+<div class="inspect-tools"><label for="textUltraMode">نوع المعالجة</label><select id="textUltraMode"><option value="balanced">نص واضح — يحافظ على تدرجات الحروف</option><option value="strong">نص قوي — تباين أعلى</option><option value="bw">أبيض وأسود — للمستندات عالية الوضوح</option></select></div>
+<div class="split"><div><p class="muted">الصورة الأصلية</p><img id="textUltraOriginal" alt="الأصل" style="width:100%;max-height:420px;object-fit:contain;background:#050609;border-radius:10px"></div><div><p class="muted">النتيجة المحسّنة</p><canvas id="textUltraCanvas" style="width:100%;max-height:420px;object-fit:contain;background:#050609;border-radius:10px"></canvas></div></div>
+<p id="textUltraStatus" class="muted" aria-live="polite">اختار صورة للبدء. أفضل نتيجة تكون مع صورة ثابتة ومركّزة وإضاءة جيدة.</p>
+</section>
 <div class="inspect-tools"><label for="viewZoom">تكبير المعاينة</label><input id="viewZoom" type="range" min="1" max="4" step="0.1" value="1"><span id="viewZoomValue" class="muted">1.0×</span><button type="button" id="viewReset" class="secondary">إعادة ضبط</button><button type="button" id="viewEnhance" class="secondary">تحسين وضوح النص</button></div><div class="actions"><button data-command="camera_start">طلب الكاميرا الخلفية</button><button data-command="camera_front_start">طلب بث الكاميرا الأمامية</button><button data-command="capture">التقاط فوري وحفظ</button><button data-command="capture_front">تصوير أمامي</button><button data-command="capture_back">تصوير خلفي</button><button data-command="focus_center" class="secondary">تركيز تلقائي</button><button data-command="camera_stop" class="danger">إيقاف الكاميرا</button></div><div class="panel" style="margin-top:14px;padding:14px;background:#09070b"><h3 class="section-title">◖ الصوت المباشر من الهاتف</h3><p class="muted">طلب الميكروفون يحتاج موافقة من الهاتف. بعد الموافقة اضغط تشغيل الصوت هنا لسماع البث.</p><div class="actions"><button data-command="audio_start">طلب تفعيل الميكروفون</button><button id="audioListen" class="secondary" type="button">▶ تشغيل الصوت بالموقع</button><button data-command="audio_stop" class="danger">إيقاف الميكروفون</button></div><div id="audioStatus" class="muted" aria-live="polite">الصوت متوقف.</div></div>
 <div style="margin-top:18px"><label for="zoomControl">تقريب الكاميرا — Zoom</label><input id="zoomControl" type="range" min="0" max="1" step="0.02" value="0" style="padding:0;accent-color:#ef233c"><div class="muted" id="zoomValue">1× — تقريب عادي</div></div>
 <p class="muted">تحكم في التقريب والتركيز أثناء جلسة الكاميرا التي توافق عليها من الهاتف. سلاسة البث تتأثر بسرعة الإنترنت وإمكانيات الهاتف.</p></section>
@@ -205,6 +213,49 @@ renderTelegramCommands();commandSearch?.addEventListener("input",renderTelegramC
 commandList?.addEventListener("click",async e=>{const b=e.target.closest("[data-copy-command]");if(!b)return;const cmd=b.dataset.copyCommand;try{await navigator.clipboard.writeText(cmd);b.textContent="تم النسخ ✓";setTimeout(()=>b.textContent="نسخ الأمر",1400)}catch{const t=document.createElement("textarea");t.value=cmd;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();b.textContent="تم النسخ ✓";setTimeout(()=>b.textContent="نسخ الأمر",1400)}});
 $("saveCommandList")?.addEventListener("click",()=>{try{localStorage.setItem("manwTelegramCommandsV1",JSON.stringify(telegramCommands));$("commandSaveStatus").textContent="تم حفظ قائمة أوامر تيليجرام على هذا المتصفح."; }catch(e){$("commandSaveStatus").textContent="تعذر حفظ القائمة في المتصفح."}});
 $("restoreCommandList")?.addEventListener("click",()=>{try{const saved=JSON.parse(localStorage.getItem("manwTelegramCommandsV1")||"null");if(!Array.isArray(saved))throw new Error("no saved list");if(saved.length!==telegramCommands.length)throw new Error("version mismatch");telegramCommands.splice(0,telegramCommands.length,...saved);renderTelegramCommands();$("commandSaveStatus").textContent="تم استعادة قائمة الأوامر المحفوظة."; }catch(e){$("commandSaveStatus").textContent="لا توجد قائمة محفوظة صالحة؛ اضغط حفظ القائمة أولاً."}});
+// MANW TEXT ULTRA: local document enhancement; never overwrites the source image.
+const textUltraFile=$("textUltraFile"),textUltraRun=$("textUltraRun"),textUltraReset=$("textUltraReset"),textUltraDownload=$("textUltraDownload");
+const textUltraOriginal=$("textUltraOriginal"),textUltraCanvas=$("textUltraCanvas"),textUltraStatus=$("textUltraStatus");
+let textUltraSource=null,textUltraName="MANW-enhanced.png";
+function loadImageFromBlob(blob){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(blob),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("تعذر فتح الصورة"))};img.src=url})}
+textUltraFile?.addEventListener("change",async()=>{
+ const file=textUltraFile.files?.[0];if(!file)return;
+ if(!file.type.startsWith("image/")){textUltraStatus.textContent="اختار ملف صورة صالح.";return}
+ if(file.size>24*1024*1024){textUltraStatus.textContent="حجم الصورة أكبر من 24 ميجابايت.";return}
+ try{textUltraStatus.textContent="جاري تحميل الصورة…";textUltraSource=await loadImageFromBlob(file);textUltraOriginal.src=URL.createObjectURL(file);textUltraName=(file.name.replace(/\.[^.]+$/,"")||"MANW") + "-TEXT-ULTRA.png";textUltraRun.disabled=false;textUltraReset.disabled=true;textUltraDownload.disabled=true;textUltraStatus.textContent="تم تحميل الصورة الأصلية. اضغط تحسين وضوح الحروف."}catch(e){textUltraStatus.textContent=e.message}
+});
+function runTextUltra(){
+ if(!textUltraSource)return;
+ const w=textUltraSource.naturalWidth,h=textUltraSource.naturalHeight;
+ if(w*h>18000000){textUltraStatus.textContent="الصورة ضخمة جدًا للمعالجة الآمنة في المتصفح؛ قلّل أبعادها أولًا.";return}
+ const ctx=textUltraCanvas.getContext("2d",{willReadFrequently:true});textUltraCanvas.width=w;textUltraCanvas.height=h;ctx.drawImage(textUltraSource,0,0,w,h);
+ const frame=ctx.getImageData(0,0,w,h),src=frame.data,n=w*h,gray=new Uint8ClampedArray(n),mode=$("textUltraMode").value;
+ // Luminance conversion keeps the original pixel geometry and avoids AI-generated glyphs.
+ for(let i=0,p=0;i<src.length;i+=4,p++)gray[p]=Math.round(.2126*src[i]+.7152*src[i+1]+.0722*src[i+2]);
+ // Integral-image local background estimate removes uneven page lighting and soft shadows.
+ const stride=w+1,integral=new Float64Array((w+1)*(h+1));
+ for(let y=1;y<=h;y++){let row=0;for(let x=1;x<=w;x++){row+=gray[(y-1)*w+x-1];integral[y*stride+x]=integral[(y-1)*stride+x]+row}}
+ const radius=Math.max(9,Math.min(31,Math.round(Math.min(w,h)*.012))),out=new Uint8ClampedArray(n);
+ const strong=mode==="strong",bw=mode==="bw",k=strong?0.20:0.12;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const x1=Math.max(0,x-radius),y1=Math.max(0,y-radius),x2=Math.min(w,x+radius+1),y2=Math.min(h,y+radius+1);
+  const sum=integral[y2*stride+x2]-integral[y1*stride+x2]-integral[y2*stride+x1]+integral[y1*stride+x1];
+  const mean=sum/((x2-x1)*(y2-y1)),v=gray[y*w+x];
+  let q;
+  if(bw)q=v<mean-7?0:255;
+  else {const corrected=(v-mean)* (strong?1.75:1.35)+mean+((235-mean)*.12);q=Math.max(0,Math.min(255,corrected));}
+  out[y*w+x]=q;
+ }
+ // Gentle unsharp mask on grayscale result; clamp to avoid bright/dark halos.
+ const sharpened=new Uint8ClampedArray(out);
+ if(!bw){for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x,blur=(out[p-1]+out[p+1]+out[p-w]+out[p+w])/4;sharpened[p]=Math.max(0,Math.min(255,out[p]+(out[p]-blur)*(strong?.48:.28)))}}
+ for(let p=0,i=0;p<n;p++,i+=4){const v=sharpened[p];src[i]=src[i+1]=src[i+2]=v;src[i+3]=255}
+ ctx.putImageData(frame,0,0);textUltraReset.disabled=false;textUltraDownload.disabled=false;
+ textUltraStatus.textContent="اكتملت المعالجة محليًا. قارن الأصل بالنتيجة؛ لو بعض الحروف غير واضحة جرّب وضعًا آخر أو أعد التصوير مع تركيز أفضل.";
+}
+textUltraRun?.addEventListener("click",()=>{try{textUltraRun.disabled=true;textUltraStatus.textContent="جاري تحسين الحروف…";requestAnimationFrame(()=>{try{runTextUltra()}catch(e){textUltraStatus.textContent="تعذرت المعالجة: "+e.message}finally{textUltraRun.disabled=false}})}catch(e){textUltraStatus.textContent=e.message}});
+textUltraReset?.addEventListener("click",()=>{if(!textUltraSource)return;const ctx=textUltraCanvas.getContext("2d");textUltraCanvas.width=textUltraSource.naturalWidth;textUltraCanvas.height=textUltraSource.naturalHeight;ctx.drawImage(textUltraSource,0,0);textUltraReset.disabled=true;textUltraDownload.disabled=true;textUltraStatus.textContent="تمت استعادة الأصل داخل المعاينة."});
+textUltraDownload?.addEventListener("click",()=>{textUltraCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=textUltraName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)},"image/png")});
 const selectedMediaIds=new Set();
 function updateMediaSelection(){const count=selectedMediaIds.size;$("mediaSelectionCount").textContent=count?("تم تحديد "+count+" صورة"):"لم يتم تحديد صور";$("deleteSelectedImages").disabled=!count;$("downloadSelectedImages").disabled=!count}
 function mediaCardHtml(x){const url="/api/media/"+encodeURIComponent(x.id);const isImage=x.type?.startsWith("image/");return '<article class="media-item" data-media-card="'+escapeHtml(x.id)+'">'+(isImage?'<label class="media-select"><input type="checkbox" data-media-select="'+escapeHtml(x.id)+'"> تحديد الصورة</label>':'')+(x.type?.startsWith("video/")?'<video controls src="'+url+'"></video>':'<img loading="lazy" src="'+url+'" alt="الصورة الأصلية">')+'<p>'+new Date(x.createdAt).toLocaleString("ar-EG")+'</p>'+(isImage?'<div class="media-ocr" data-media-ocr="'+escapeHtml(x.id)+'">'+(x.extractedText?'<strong>النص المستخرج من الصورة</strong><pre>'+escapeHtml(x.extractedText)+'</pre>':'<span>جاري استخراج نص السؤال والاختيارات…</span>')+'</div><div class="media-actions"><button type="button" class="secondary" data-media-download="'+escapeHtml(x.id)+'">تنزيل الصورة</button><button type="button" class="danger" data-media-delete="'+escapeHtml(x.id)+'">حذف</button></div>':'')+'</article>'}

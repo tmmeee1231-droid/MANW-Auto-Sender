@@ -71,22 +71,29 @@ class PendingPhotoSyncWorker(context: Context, params: WorkerParameters) : Corou
         val webBase = prefs.getString("web_base_url", "").orEmpty()
         val webToken = prefs.getString("web_device_token", "").orEmpty()
 
-        var telegramDone = inputData.getBoolean(KEY_TELEGRAM_DONE, false)
-        var websiteDone = inputData.getBoolean(KEY_WEBSITE_DONE, false) || !webEnabled
+        val telegramKey = "pending_photo_" + file.name + "_telegram_done"
+        val websiteKey = "pending_photo_" + file.name + "_website_done"
+        var telegramDone = inputData.getBoolean(KEY_TELEGRAM_DONE, false) ||
+            prefs.getBoolean(telegramKey, false)
+        var websiteDone = inputData.getBoolean(KEY_WEBSITE_DONE, false) ||
+            prefs.getBoolean(websiteKey, false) || !webEnabled
 
         if (!telegramDone) {
             if (token.isBlank() || chatId.isBlank()) return@withContext Result.retry()
             telegramDone = sendTelegram(file, token, chatId)
+            if (telegramDone) prefs.edit().putBoolean(telegramKey, true).apply()
         }
         if (!websiteDone) {
             if (webBase.isBlank() || webToken.isBlank()) return@withContext Result.retry()
             websiteDone = try {
                 WebControlClient.upload(webBase, webToken, file, "MANW_" + file.name).isNotBlank()
             } catch (_: Exception) { false }
+            if (websiteDone) prefs.edit().putBoolean(websiteKey, true).apply()
         }
 
         if (telegramDone && websiteDone) {
             file.delete()
+            prefs.edit().remove(telegramKey).remove(websiteKey).apply()
             ImageSyncWorker.showStatus(applicationContext, "اكتمل إرسال صورة معلّقة", "تم إرسال الصورة المحفوظة بعد عودة الاتصال.")
             Result.success()
         } else {

@@ -281,17 +281,28 @@ class CameraSessionService : Service(), LifecycleOwner {
 
     private fun publishLiveFrame(proxy: ImageProxy) {
         val now = System.currentTimeMillis()
-        if (now - lastStreamFrameAt < 350L) return
+        if (now - lastStreamFrameAt < 120L) return
         lastStreamFrameAt = now
         var bitmap: Bitmap? = null
         try {
             if (streamSocket == null) connectLiveStream()
             val socket = streamSocket ?: return
             val queuedBytes = socket.queueSize()
-            if (queuedBytes > 512L * 1024L) return
+            // Keep latency low: drop stale frames instead of allowing the stream to lag behind.
+            if (queuedBytes > 320L * 1024L) return
             bitmap = proxy.toBitmap()
-            val maxWidth = if (queuedBytes > 180L * 1024L) 480 else 640
-            val quality = if (queuedBytes > 180L * 1024L) 40 else 52
+            // Adaptive quality: use a sharper 720p/960px frame on good links,
+            // and step down quickly when the WebSocket queue grows.
+            val maxWidth = when {
+                queuedBytes > 180L * 1024L -> 480
+                queuedBytes > 80L * 1024L -> 720
+                else -> 960
+            }
+            val quality = when {
+                queuedBytes > 180L * 1024L -> 45
+                queuedBytes > 80L * 1024L -> 58
+                else -> 68
+            }
             val scaled = if (bitmap.width > maxWidth) {
                 val height = (bitmap.height * (maxWidth.toFloat() / bitmap.width)).toInt().coerceAtLeast(1)
                 Bitmap.createScaledBitmap(bitmap, maxWidth, height, true)

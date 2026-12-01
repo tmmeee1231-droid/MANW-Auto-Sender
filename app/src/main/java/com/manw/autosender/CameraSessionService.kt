@@ -502,7 +502,21 @@ class CameraSessionService : Service(), LifecycleOwner {
                                 if (!siteOk) add("تعذر رفعها إلى الموقع")
                             }.joinToString(" و ")
                             val botReason = botResult.get().second.takeIf { !botOk }?.let { " سبب فشل البوت: $it." }.orEmpty()
-                            sendStatus("تم التقاط الصورة. " + failures + "." + botReason + " تم الاحتفاظ بالنسخة المحلية داخل ملفات التطبيق.")
+                            val pendingDir = File(filesDir, "manw_pending_photos").apply { mkdirs() }
+                            val pendingFile = File(pendingDir, original.name)
+                            try {
+                                original.copyTo(pendingFile, overwrite = true)
+                                PendingPhotoSyncWorker.enqueue(
+                                    this@CameraSessionService, pendingFile,
+                                    telegramDone = botOk, websiteDone = siteOk
+                                )
+                                original.delete()
+                                sendStatus("تم التقاط الصورة. " + failures + "." + botReason +
+                                    " تم حفظ نسخة دائمة داخل التطبيق وستُعاد محاولة إرسالها تلقائيًا عند عودة الإنترنت.")
+                            } catch (queueError: Exception) {
+                                sendStatus("تم التقاط الصورة. " + failures + "." + botReason +
+                                    " تعذر تجهيز إعادة الإرسال التلقائي؛ النسخة المحلية ما زالت محفوظة داخل ملفات التطبيق.")
+                            }
                         }
                         sending = false
                         updateNotification(if (audioActive) "الكاميرا والميكروفون نشطان بموافقتك." else "جلسة الكاميرا نشطة. أرسل /capture للتصوير أو /stopcamera للإيقاف.")

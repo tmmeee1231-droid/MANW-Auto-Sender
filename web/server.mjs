@@ -379,7 +379,7 @@ app.post("/api/device/media/:id/text", requireDevice, async (req, res) => {
   res.json({ ok: true });
 });
 app.post("/api/control", requireAuth, (req, res) => {
-  const allowed = new Set(["camera_start", "camera_front_start", "camera_stop", "capture", "capture_front", "capture_back", "focus_center", "zoom", "audio_start", "audio_stop", "record_start", "record_stop", "whatsapp_open", "screen_start", "screen_stop", "accessibility_settings", "location_request", "location_stop", "session_stop"]);
+  const allowed = new Set(["camera_start", "camera_front_start", "camera_stop", "capture", "capture_front", "capture_back", "focus_center", "focus_point", "zoom", "audio_start", "audio_stop", "record_start", "record_stop", "whatsapp_open", "screen_start", "screen_stop", "accessibility_settings", "location_request", "location_stop", "session_stop"]);
   const command = String(req.body?.command || "");
   if (!allowed.has(command)) return res.status(400).json({ error: "أمر غير مدعوم" });
   if (!state.paired) return res.status(409).json({ error: "اربط الهاتف أولاً من التطبيق" });
@@ -389,6 +389,12 @@ app.post("/api/control", requireAuth, (req, res) => {
     if (!Number.isFinite(value)) return res.status(400).json({ error: "قيمة التقريب غير صالحة" });
     payload.value = Math.max(0, Math.min(1, value));
   }
+  if (command === "focus_point") {
+    const x = Number(req.body?.x), y = Number(req.body?.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return res.status(400).json({ error: "نقطة التركيز غير صالحة" });
+    payload.x = Math.max(0, Math.min(1, x));
+    payload.y = Math.max(0, Math.min(1, y));
+  }
   if (command === "whatsapp_open") {
     const phone = String(req.body?.phone || "").replace(/[^0-9]/g, "");
     const message = String(req.body?.message || "").slice(0, 1000);
@@ -396,8 +402,8 @@ app.post("/api/control", requireAuth, (req, res) => {
     payload.phone = phone;
     payload.message = message;
   }
-  const queuedCommand = command === "zoom" ? "zoom:" + payload.value : command;
-  const realtimeCommands = new Set(["capture", "camera_stop", "focus_center", "zoom", "audio_stop", "session_stop"]);
+  const queuedCommand = command === "zoom" ? "zoom:" + payload.value : command === "focus_point" ? "focus_point:" + payload.x + ":" + payload.y : command;
+  const realtimeCommands = new Set(["capture", "camera_stop", "focus_center", "focus_point", "zoom", "audio_stop", "session_stop"]);
   let delivered = false;
   if (realtimeCommands.has(command)) {
     const message = JSON.stringify({ type: "remote_command", command: queuedCommand });

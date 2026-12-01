@@ -35,6 +35,7 @@ class ImageMonitorService : Service() {
         const val ACTION_REMOTE_STOP = "com.manw.autosender.REMOTE_STOP"
         const val ACTION_REMOTE_ZOOM = "com.manw.autosender.REMOTE_ZOOM"
         const val ACTION_REMOTE_FOCUS = "com.manw.autosender.REMOTE_FOCUS"
+        const val ACTION_REMOTE_FOCUS_POINT = "com.manw.autosender.REMOTE_FOCUS_POINT"
         const val ACTION_REMOTE_AUDIO_STOP = "com.manw.autosender.REMOTE_AUDIO_STOP"
         const val ACTION_SCREEN_STOP = "com.manw.autosender.SCREEN_STOP"
         private const val CHANNEL_ID = "manw_image_monitor"

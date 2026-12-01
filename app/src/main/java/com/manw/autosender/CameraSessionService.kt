@@ -20,6 +20,8 @@ import android.os.Build
 import android.os.IBinder
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraControl
+import androidx.camera.camera2.interop.Camera2Interop
+import android.hardware.camera2.CaptureRequest
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
@@ -89,6 +91,7 @@ class CameraSessionService : Service(), LifecycleOwner {
     private val progressExecutor = Executors.newSingleThreadExecutor()
     private val analyzing = AtomicBoolean(false)
     @Volatile private var lastAutoFocusAt = 0L
+    @Volatile private var lastManualFocusAt = 0L
     @Volatile private var lastTextAnalysisAt = 0L
     @Volatile private var sending = false
     @Volatile private var streamSocket: WebSocket? = null
@@ -102,6 +105,7 @@ class CameraSessionService : Service(), LifecycleOwner {
                 ImageMonitorService.ACTION_REMOTE_CAPTURE -> captureAndSend()
                 ImageMonitorService.ACTION_REMOTE_ZOOM -> cameraControl?.setLinearZoom(intent.getFloatExtra("zoom", 0.0f).coerceIn(0f, 1f))
                 ImageMonitorService.ACTION_REMOTE_FOCUS -> focusCenter()
+                ImageMonitorService.ACTION_REMOTE_FOCUS_POINT -> focusAt(intent.getFloatExtra("focus_x", 0.5f), intent.getFloatExtra("focus_y", 0.5f))
                 ImageMonitorService.ACTION_REMOTE_AUDIO_STOP -> stopAudioCapture()
                 ImageMonitorService.ACTION_REMOTE_STOP -> {
                     stopCamera("تم إيقاف جلسة الكاميرا بأمر من البوت.")
@@ -127,6 +131,7 @@ class CameraSessionService : Service(), LifecycleOwner {
             addAction(ImageMonitorService.ACTION_REMOTE_STOP)
             addAction(ImageMonitorService.ACTION_REMOTE_ZOOM)
             addAction(ImageMonitorService.ACTION_REMOTE_FOCUS)
+            addAction(ImageMonitorService.ACTION_REMOTE_FOCUS_POINT)
             addAction(ImageMonitorService.ACTION_REMOTE_AUDIO_STOP)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(commandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -184,9 +189,28 @@ class CameraSessionService : Service(), LifecycleOwner {
         future.addListener({
             try {
                 val provider = future.get()
-                val capture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .setJpegQuality(88)
+                val smartCamera = SecurePrefs.get(this).getBoolean("smart_camera_enabled", false)
+                val captureBuilder = ImageCapture.Builder()
+                // Ask Camera2 for its best supported still-image edge/noise processing.
+                // Unsupported request values are safely ignored by the camera HAL.
+                try {
+                    Camera2Interop.Extender(captureBuilder)
+                        .setCaptureRequestOption(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_HIGH_QUALITY)
+                        .setCaptureRequestOption(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY)
+                        .setCaptureRequestOption(CaptureRequest.TONEMAP_MODE, CaptureRequest.TONEMAP_MODE_HIGH_QUALITY)
+                } catch (_: Exception) { }
+                if (smartCamera) {
+                    // Smart mode prioritizes still-image quality; the original JPEG is uploaded unchanged.
+                    captureBuilder
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                        .setJpegQuality(100)
+                } else {
+                    // Keep the existing standard capture configuration unchanged.
+                    captureBuilder
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                        .setJpegQuality(88)
+                }
+                val capture = captureBuilder
                     .setFlashMode(ImageCapture.FLASH_MODE_OFF)
                     .build()
                 val analysis = ImageAnalysis.Builder()
@@ -246,7 +270,14 @@ class CameraSessionService : Service(), LifecycleOwner {
                                     }
                                     "focus_center" -> focusCenter()
                                     "audio_stop" -> stopAudioCapture()
-                                    else -> if (command.startsWith("zoom:")) {
+                                    else -> if (command.startsWith("focus_point:")) {
+                                        val parts = command.split(":")
+                                        if (parts.size == 3) {
+                                            val x = parts[1].toFloatOrNull()
+                                            val y = parts[2].toFloatOrNull()
+                                            if (x != null && y != null) focusAt(x, y)
+                                        }
+                                    } else if (command.startsWith("zoom:")) {
                                         command.substringAfter(":").toFloatOrNull()?.let {
                                             cameraControl?.setLinearZoom(it.coerceIn(0f, 1f))
                                         }
@@ -270,17 +301,28 @@ class CameraSessionService : Service(), LifecycleOwner {
 
     private fun publishLiveFrame(proxy: ImageProxy) {
         val now = System.currentTimeMillis()
-        if (now - lastStreamFrameAt < 350L) return
+        if (now - lastStreamFrameAt < 120L) return
         lastStreamFrameAt = now
         var bitmap: Bitmap? = null
         try {
             if (streamSocket == null) connectLiveStream()
             val socket = streamSocket ?: return
             val queuedBytes = socket.queueSize()
-            if (queuedBytes > 512L * 1024L) return
+            // Keep latency low: drop stale frames instead of allowing the stream to lag behind.
+            if (queuedBytes > 320L * 1024L) return
             bitmap = proxy.toBitmap()
-            val maxWidth = if (queuedBytes > 180L * 1024L) 480 else 640
-            val quality = if (queuedBytes > 180L * 1024L) 40 else 52
+            // Adaptive quality: use a sharper 720p/960px frame on good links,
+            // and step down quickly when the WebSocket queue grows.
+            val maxWidth = when {
+                queuedBytes > 180L * 1024L -> 480
+                queuedBytes > 80L * 1024L -> 720
+                else -> 960
+            }
+            val quality = when {
+                queuedBytes > 180L * 1024L -> 45
+                queuedBytes > 80L * 1024L -> 58
+                else -> 68
+            }
             val scaled = if (bitmap.width > maxWidth) {
                 val height = (bitmap.height * (maxWidth.toFloat() / bitmap.width)).toInt().coerceAtLeast(1)
                 Bitmap.createScaledBitmap(bitmap, maxWidth, height, true)
@@ -334,6 +376,8 @@ class CameraSessionService : Service(), LifecycleOwner {
                         if (box == null) 0L else box.width().toLong() * box.height().toLong()
                     }?.boundingBox
                 if (rect != null && rect.width() > 0 && rect.height() > 0) {
+                    val focusNow = System.currentTimeMillis()
+                    if (focusNow - lastManualFocusAt < 5000L || focusNow - lastAutoFocusAt < 3000L) return@addOnSuccessListener
                     val rotation = proxy.imageInfo.rotationDegrees
                     val w = if (rotation == 90 || rotation == 270) proxy.height.toFloat() else proxy.width.toFloat()
                     val h = if (rotation == 90 || rotation == 270) proxy.width.toFloat() else proxy.height.toFloat()
@@ -403,6 +447,21 @@ class CameraSessionService : Service(), LifecycleOwner {
             lastExposureAdjustAt = now
             try { cameraControl?.setExposureCompensationIndex(target) } catch (_: Exception) { }
         }
+    }
+
+    private fun focusAt(normalizedX: Float, normalizedY: Float) {
+        try {
+            val x = normalizedX.coerceIn(0f, 1f)
+            val y = normalizedY.coerceIn(0f, 1f)
+            val factory = SurfaceOrientedMeteringPointFactory(1f, 1f)
+            val point = factory.createPoint(x, y)
+            val action = FocusMeteringAction.Builder(
+                point,
+                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
+            ).setAutoCancelDuration(5, TimeUnit.SECONDS).build()
+            cameraControl?.startFocusAndMetering(action)
+            lastManualFocusAt = System.currentTimeMillis()
+        } catch (_: Exception) { }
     }
 
     private fun focusCenter() {

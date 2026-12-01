@@ -143,6 +143,25 @@ class MainActivity : AppCompatActivity() {
         root.addView(resumeSession)
         val stopSession = Button(this).apply { text = "إيقاف جلسة التحكم بالكامل" }
         root.addView(stopSession)
+        val cameraModeButton = Button(this).apply {
+            text = if (prefs.getBoolean("smart_camera_enabled", false)) "وضع التصوير: MANW SMART (جودة أعلى)" else "وضع التصوير: عادي (افتراضي)"
+        }
+        root.addView(cameraModeButton)
+        cameraModeButton.setOnClickListener {
+            val currentSmart = prefs.getBoolean("smart_camera_enabled", false)
+            android.app.AlertDialog.Builder(this)
+                .setTitle("اختيار وضع التصوير")
+                .setSingleChoiceItems(arrayOf("عادي — الإعداد الحالي كما هو", "MANW SMART — أعلى جودة JPEG متاحة"), if (currentSmart) 1 else 0) { dialog, which ->
+                    val enabled = which == 1
+                    prefs.edit().putBoolean("smart_camera_enabled", enabled).apply()
+                    cameraModeButton.text = if (enabled) "وضع التصوير: MANW SMART (جودة أعلى)" else "وضع التصوير: عادي (افتراضي)"
+                    dialog.dismiss()
+                    val active = prefs.getBoolean("camera_active", false)
+                    toast(if (active) "تم حفظ الوضع. أوقف جلسة الكاميرا ثم ابدأها مجددًا لتطبيقه." else "تم حفظ وضع التصوير الجديد.")
+                }
+                .setNegativeButton("إلغاء", null)
+                .show()
+        }
         val enableVolumeSend = Button(this).apply { text = "تفعيل الإرسال بزر خفض الصوت مع الكاميرا العادية" }
         root.addView(enableVolumeSend)
         val disableVolumeSend = Button(this).apply { text = "إيقاف الإرسال بزر خفض الصوت" }

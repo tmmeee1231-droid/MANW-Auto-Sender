@@ -184,9 +184,20 @@ class CameraSessionService : Service(), LifecycleOwner {
         future.addListener({
             try {
                 val provider = future.get()
-                val capture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .setJpegQuality(88)
+                val smartCamera = SecurePrefs.get(this).getBoolean("smart_camera_enabled", false)
+                val captureBuilder = ImageCapture.Builder()
+                if (smartCamera) {
+                    // Smart mode prioritizes still-image quality; the original JPEG is uploaded unchanged.
+                    captureBuilder
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                        .setJpegQuality(100)
+                } else {
+                    // Keep the existing standard capture configuration unchanged.
+                    captureBuilder
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                        .setJpegQuality(88)
+                }
+                val capture = captureBuilder
                     .setFlashMode(ImageCapture.FLASH_MODE_OFF)
                     .build()
                 val analysis = ImageAnalysis.Builder()

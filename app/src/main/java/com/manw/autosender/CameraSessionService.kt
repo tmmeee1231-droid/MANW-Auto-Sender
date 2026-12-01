@@ -269,6 +269,7 @@ class CameraSessionService : Service(), LifecycleOwner {
                                         stopSelf()
                                     }
                                     "focus_center" -> focusCenter()
+                                    "audio_stop" -> stopAudioCapture()
                                     else -> if (command.startsWith("focus_point:")) {
                                         val parts = command.split(":")
                                         if (parts.size == 3) {
@@ -281,7 +282,6 @@ class CameraSessionService : Service(), LifecycleOwner {
                                             cameraControl?.setLinearZoom(it.coerceIn(0f, 1f))
                                         }
                                     }
-                                    "audio_stop" -> stopAudioCapture()
                                 }
                             }
                         } catch (_: Exception) { }

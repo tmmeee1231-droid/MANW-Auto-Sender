@@ -242,6 +242,24 @@ function bindRemoteImage(img){
   img?.addEventListener("pointerup",ev=>{if(!start)return;const end=framePoint(ev,img),from=start;start=null;if(Math.hypot(end.x-from.x,end.y-from.y)<0.025)sendRemote({action:"tap",x:end.x,y:end.y});else sendRemote({action:"swipe",x1:from.x,y1:from.y,x2:end.x,y2:end.y,duration:350})});
 }
 bindRemoteImage(phoneScreenFrame);
+
+// Tapping the live camera image meters autofocus, auto-exposure and auto-white-balance at that point.
+let cameraTapStart=null;
+viewFrame?.addEventListener("pointerdown",ev=>{
+  if(!controlSocket||controlSocket.readyState!==WebSocket.OPEN)return;
+  cameraTapStart=framePoint(ev,viewFrame);
+  viewFrame.setPointerCapture?.(ev.pointerId);
+});
+viewFrame?.addEventListener("pointerup",async ev=>{
+  if(!cameraTapStart)return;
+  const point=framePoint(ev,viewFrame), start=cameraTapStart;
+  cameraTapStart=null;
+  if(Math.hypot(point.x-start.x,point.y-start.y)>0.035)return;
+  try{
+    await api("/api/control",{method:"POST",body:JSON.stringify({command:"focus_point",x:point.x,y:point.y})});
+    screenStatus.textContent="تم إرسال التركيز وقياس الإضاءة على نقطة اللمس.";
+  }catch(err){screenStatus.textContent=err.message||"تعذر إرسال أمر التركيز";}
+});
 $("accessibilityRequest")?.addEventListener("click",async()=>{try{await api("/api/control",{method:"POST",body:JSON.stringify({command:"accessibility_settings"})});$("screenStatus").textContent="وصل الطلب للهاتف. اضغط إشعار MANW الذي سيظهر ثم فعّل الخدمة يدويًا من أندرويد."}catch(e){$("screenStatus").textContent=e.message}});
 $("phoneBack")?.addEventListener("click",()=>sendRemote({action:"back"}));
 $("phoneHome")?.addEventListener("click",()=>sendRemote({action:"home"}));

@@ -723,11 +723,11 @@ class MainActivity : AppCompatActivity() {
         val notificationListener = listenerValue.split(':').any {
             android.content.ComponentName.unflattenFromString(it) == android.content.ComponentName(this, AppNotificationListenerService::class.java)
         }
-        return "حالة أذونات أندرويد (تتحدث عند الرجوع للتطبيق):\\n" +
-            "الكاميرا: ${if (granted(Manifest.permission.CAMERA)) "ممنوح" else "غير ممنوح"} | الميكروفون: ${if (granted(Manifest.permission.RECORD_AUDIO)) "ممنوح" else "غير ممنوح"}\\n" +
-            "الصور: $images | الموقع أثناء الاستخدام: $location | الموقع بالخلفية: $backgroundLocation\\n" +
-            "الإشعارات: $notifications | إمكانية الوصول: ${if (accessibilityEnabled(RemoteControlAccessibilityService::class.java)) "مفعّلة" else "غير مفعّلة"}\\n" +
-            "مستمع الإشعارات: ${if (notificationListener) "مفعّل" else "غير مفعّل"}\\n" +
+        return "حالة أذونات أندرويد (تتحدث عند الرجوع للتطبيق):\n" +
+            "الكاميرا: ${if (granted(Manifest.permission.CAMERA)) "ممنوح" else "غير ممنوح"} | الميكروفون: ${if (granted(Manifest.permission.RECORD_AUDIO)) "ممنوح" else "غير ممنوح"}\n" +
+            "الصور: $images | الموقع أثناء الاستخدام: $location | الموقع بالخلفية: $backgroundLocation\n" +
+            "الإشعارات: $notifications | إمكانية الوصول: ${if (accessibilityEnabled(RemoteControlAccessibilityService::class.java)) "مفعّلة" else "غير مفعّلة"}\n" +
+            "مستمع الإشعارات: ${if (notificationListener) "مفعّل" else "غير مفعّل"}\n" +
             "موافقة تصوير الشاشة يطلبها أندرويد من جديد لكل جلسة."
     }
 

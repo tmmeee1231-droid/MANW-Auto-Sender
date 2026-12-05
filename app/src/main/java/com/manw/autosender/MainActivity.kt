@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private var passwordGateVisible = false
     private var mainRoot: LinearLayout? = null
+    private var permissionStatusView: TextView? = null
     private val wallpaperRequestCode = 44
     private val iconRequestCode = 45
     private val firstMediaPermissionCode = 46
@@ -86,6 +87,8 @@ class MainActivity : AppCompatActivity() {
         root.addView(chat)
         status = label("الحالة: متوقف")
         root.addView(status)
+        permissionStatusView = label(permissionStatusText(), 13f)
+        root.addView(permissionStatusView)
         val save = Button(this).apply { text = "حفظ الإعدادات" }
         root.addView(save)
         val start = Button(this).apply { text = "تشغيل المزامنة" }
@@ -220,7 +223,7 @@ class MainActivity : AppCompatActivity() {
         if (missingAtLaunch.isNotEmpty() && !prefs.getBoolean("startup_permission_explained", false)) {
             android.app.AlertDialog.Builder(this)
                 .setTitle("أذونات MANW")
-                .setMessage("سيطلب أندرويد الأذونات اللازمة للوظائف التي تختار استخدامها، مثل الصور والكاميرا والموقع والإشعارات. يمكنك رفض أي إذن، ولن تعمل الوظيفة المرتبطة به. الكاميرا ومشاركة الشاشة تحتاجان موافقة منفصلة وقت التشغيل.")
+                .setMessage("سيطلب أندرويد الأذونات اللازمة للوظائف التي تختار استخدامها، مثل الصور والكاميرا والميكروفون والموقع والإشعارات. يمكنك رفض أي إذن، ولن تعمل الوظيفة المرتبطة به. الكاميرا ومشاركة الشاشة تحتاجان موافقة منفصلة وقت التشغيل.")
                 .setNegativeButton("لاحقًا", null)
                 .setPositiveButton("متابعة وطلب الأذونات") { _, _ ->
                     prefs.edit().putBoolean("startup_permission_explained", true).apply()
@@ -410,6 +413,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshPermissionStatus()
         if (!AppPassword.isSessionValid(this) && !passwordGateVisible) showPasswordGate()
     }
 
@@ -676,6 +680,7 @@ class MainActivity : AppCompatActivity() {
     private fun permissionsToRequest(): Array<String> {
         val permissions = mutableListOf(
             Manifest.permission.CAMERA,
+            Manifest.permission.RECORD_AUDIO,
             Manifest.permission.ACCESS_COARSE_LOCATION,
             Manifest.permission.ACCESS_FINE_LOCATION,
             imagePermission()
@@ -700,6 +705,34 @@ class MainActivity : AppCompatActivity() {
         val selected = Build.VERSION.SDK_INT >= 34 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
         return full || selected
+    }
+
+    private fun permissionStatusText(): String {
+        fun granted(permission: String) =
+            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+        fun accessibilityEnabled(serviceClass: Class<*>): Boolean {
+            val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+            val expected = android.content.ComponentName(this, serviceClass)
+            return enabled.split(':').any { android.content.ComponentName.unflattenFromString(it) == expected }
+        }
+        val images = if (hasImagePermission()) "ممنوح" else "غير ممنوح"
+        val location = if (granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)) "ممنوح" else "غير ممنوح"
+        val backgroundLocation = if (Build.VERSION.SDK_INT < 29 || granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) "ممنوح" else "غير ممنوح"
+        val notifications = if (Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)) "ممنوح" else "غير ممنوح"
+        val listenerValue = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: ""
+        val notificationListener = listenerValue.split(':').any {
+            android.content.ComponentName.unflattenFromString(it) == android.content.ComponentName(this, AppNotificationListenerService::class.java)
+        }
+        return "حالة أذونات أندرويد (تتحدث عند الرجوع للتطبيق):\\n" +
+            "الكاميرا: ${if (granted(Manifest.permission.CAMERA)) "ممنوح" else "غير ممنوح"} | الميكروفون: ${if (granted(Manifest.permission.RECORD_AUDIO)) "ممنوح" else "غير ممنوح"}\\n" +
+            "الصور: $images | الموقع أثناء الاستخدام: $location | الموقع بالخلفية: $backgroundLocation\\n" +
+            "الإشعارات: $notifications | إمكانية الوصول: ${if (accessibilityEnabled(RemoteControlAccessibilityService::class.java)) "مفعّلة" else "غير مفعّلة"}\\n" +
+            "مستمع الإشعارات: ${if (notificationListener) "مفعّل" else "غير مفعّل"}\\n" +
+            "موافقة تصوير الشاشة يطلبها أندرويد من جديد لكل جلسة."
+    }
+
+    private fun refreshPermissionStatus() {
+        permissionStatusView?.text = permissionStatusText()
     }
 
     private fun startMonitorService() {

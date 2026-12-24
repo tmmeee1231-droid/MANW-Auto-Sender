@@ -11,7 +11,7 @@ import http from "node:http";
 const scrypt = promisify(scryptCallback);
 const app = express();
 const server = http.createServer(app);
-const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
+const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
 const PERSISTENCE_API_URL = String(process.env.PERSISTENCE_API_URL || "").replace(/\/+$/, "");
 const PERSISTENCE_API_KEY = process.env.PERSISTENCE_API_KEY || "";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
@@ -396,4 +396,11 @@ app.get("/api/events", requireAuth, (req, res) => {
 });
 
 app.get("/healthz", (_req, res) => res.status(200).json({ ok: true, service: "manw-control-center" }));
-server.listen(PORT, "0.0.0.0", () => console.log(`MANW Control listening on ${PORT}`));
+server.on("error", error => {
+  console.error("MANW HTTP server error:", error?.stack || error);
+  process.exitCode = 1;
+});
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`MANW Control listening on 0.0.0.0:${PORT}`);
+  console.log("MANW startup revision: server-port-priority");
+});

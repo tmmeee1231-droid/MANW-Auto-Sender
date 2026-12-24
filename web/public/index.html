@@ -1,371 +1,55 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#09090b"><title>𝓜𝓐𝓝𝓦𓄿𝓐𝓗𝓜𝓔𝓓 | CONTROL</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#09090d">
+<title>MANW • لوحة التحكم الآمنة</title>
 <style>
-:root{color-scheme:dark;--red:#ef233c;--bg:#08090d;--panel:#11131b;--line:#282b36;--muted:#9296a5;--white:#f4f4f5}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#3b0712 0,transparent 34%),radial-gradient(ellipse at 5% 90%,#171a2d 0,transparent 35%),var(--bg);color:var(--white);font-family:system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.08;background-image:linear-gradient(#fff1 1px,transparent 1px),linear-gradient(90deg,#fff1 1px,transparent 1px);background-size:34px 34px}
-.wrap{max-width:1180px;margin:auto;padding:24px}.brand{text-align:center;padding:26px 10px 32px}.sigil{width:66px;height:66px;border:1px solid #8e1828;border-radius:50%;display:grid;place-items:center;margin:auto auto 15px;color:#ff344c;font-size:34px;box-shadow:0 0 34px #e11d4838}.brand h1{font-size:clamp(25px,5vw,48px);margin:0;letter-spacing:1px;text-shadow:0 0 28px #e11d484c}.brand p{color:#b2a5aa;letter-spacing:4px;font-size:11px;margin:10px 0}
-.panel{background:linear-gradient(145deg,#151720ed,#0d0e14ed);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 20px 60px #0008}.login{max-width:420px;margin:20px auto}.hidden{display:none!important}label{display:block;color:#b7b9c4;font-size:13px;margin:12px 0 7px}input{width:100%;background:#090a10;border:1px solid #343744;border-radius:10px;padding:14px;color:white;font:inherit;outline:none}input:focus{border-color:var(--red);box-shadow:0 0 0 3px #ef233c20}button{font:inherit;border:1px solid #5b202b;background:linear-gradient(135deg,#9d1026,#e11d48);color:white;border-radius:10px;padding:12px 16px;cursor:pointer;transition:.2s}button:hover{filter:brightness(1.2);transform:translateY(-1px)}button.secondary{background:#191b25;border-color:#363946;color:#e5e7eb}button.danger{background:#291018;border-color:#762235;color:#ff8b9a}.log-row{padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px}.log-row:last-child{border-bottom:0}.log-row time{display:block;color:var(--muted);font-size:11px;margin-top:4px}.fullscreen-exit{position:absolute;z-index:10001;top:14px;left:14px;background:#8f1027ee}.wide{width:100%;margin-top:15px}.error{color:#ff8b9a;min-height:22px;font-size:13px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0 18px}.status{display:flex;align-items:center;gap:8px;color:#aeb3c2;font-size:13px}.dot{width:8px;height:8px;background:#737987;border-radius:50%}.dot.on{background:#30d68b;box-shadow:0 0 12px #30d68b}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.metric{padding:17px}.metric small{color:var(--muted)}.metric strong{display:block;font-size:24px;margin-top:8px}.layout{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.stream{background:#050609;border:1px solid #292b35;border-radius:13px;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;position:relative}.stream img{width:100%;height:100%;object-fit:contain;touch-action:none;user-select:none}.stream img.inspect{transform-origin:center center;transition:transform .12s ease;will-change:transform}.stream.fullscreen{position:fixed;inset:0;z-index:9999;width:100vw;height:100dvh;max-height:none;aspect-ratio:auto;border:0;border-radius:0;background:#000}.stream.fullscreen img{width:100%;height:100%;object-fit:contain}.fullscreen-exit{position:absolute;z-index:2;top:14px;left:14px}.stream .expand-btn{position:absolute;z-index:2;bottom:12px;left:12px;background:#151720dd}.inspect-tools{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:12px 0}.inspect-tools input{flex:1;min-width:130px;padding:0;accent-color:#ef233c}.inspect-tools button{min-width:74px;padding:9px 12px}.inspect-tools .muted{min-width:52px}.stream .placeholder{text-align:center;color:#777e8d;padding:20px}.live{position:absolute;top:12px;right:12px;background:#7f1025;color:white;padding:5px 9px;border-radius:6px;font-size:11px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.actions button{flex:1;min-width:100px}.section-title{font-size:16px;margin:0 0 14px}.muted{color:var(--muted);font-size:13px;line-height:1.8}.media{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.media-item{border:1px solid #292b35;border-radius:10px;overflow:hidden;background:#08090d}.media-item img,.media-item video{width:100%;aspect-ratio:1;object-fit:cover;display:block}.media-item p{font-size:11px;color:#aeb3c2;padding:7px;margin:0;overflow-wrap:anywhere}.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}.foot{text-align:center;color:#565b68;font-size:11px;padding:26px 0 10px;letter-spacing:2px}
- .command-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.command-card{background:#090a10;border:1px solid #292b35;border-radius:11px;padding:12px;min-width:0}.command-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.command-code{direction:ltr;text-align:left;color:#ff7185;font-weight:700;font-family:ui-monospace,monospace;overflow-wrap:anywhere}.command-card p{font-size:12px;color:#aeb3c2;line-height:1.7;margin:9px 0}.command-card button{padding:7px 10px;font-size:12px;white-space:nowrap}.command-tools{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}.command-tools input{flex:1;min-width:180px}.command-count{color:var(--muted);font-size:12px}@media(max-width:560px){.command-grid{grid-template-columns:1fr}}@media(max-width:760px){.wrap{padding:14px}.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.panel{padding:15px}.media{grid-template-columns:repeat(2,1fr)}}
-.security-intro{position:fixed;z-index:20000;inset:0;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 20%,#4a0714 0,transparent 55%),#050609f7;backdrop-filter:blur(12px);transition:opacity .35s,visibility .35s}.security-intro.dismissed{opacity:0;visibility:hidden;pointer-events:none}.security-frame{width:min(620px,100%);padding:clamp(24px,5vw,48px);text-align:center;border:1px solid #9b1b31;border-radius:22px;background:linear-gradient(150deg,#171018f5,#090a0ff5);box-shadow:0 0 70px #e11d4830,inset 0 0 35px #e11d480b;position:relative;overflow:hidden}.security-frame:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 4px,#ff30410a 5px);pointer-events:none}.security-mark{font-size:46px;color:#ff4058;text-shadow:0 0 24px #f33;animation:securityPulse 1.8s infinite}.security-kicker{color:#ff5369;letter-spacing:4px;font-size:11px}.security-frame h1{font-size:clamp(32px,7vw,54px);margin:12px 0 4px;color:#fff;text-shadow:0 0 24px #e11d48}.security-frame h2{font-size:18px;color:#ff697b;margin:0}.security-frame p{line-height:1.9;color:#d4cbd0}.security-frame .security-warning{color:#ff9aa7}.security-frame .security-consent{font-size:13px;color:#aaa5ad}.security-rule{height:1px;background:linear-gradient(90deg,transparent,#ef233c,transparent);margin:22px 0}.security-frame button{width:100%;margin:12px 0 18px;padding:15px}.security-frame small{font-size:9px;letter-spacing:2px;color:#78717b}@keyframes securityPulse{50%{opacity:.55;transform:scale(.96)}}.media-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.media-item{position:relative}.media-select{display:flex;align-items:center;gap:7px;margin:0 0 8px;color:#ff9aa7}.media-select input{width:auto;accent-color:#ef233c}.media-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.media-ocr{margin:8px;padding:9px;border:1px solid #4b2731;border-radius:8px;background:#110b10;color:#e8dce0;font-size:12px;line-height:1.7}.media-ocr strong{display:block;color:#ff8a9b;margin-bottom:5px}.media-ocr pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;direction:auto}.media-ocr span{color:#aeb3c2}.media-actions button{flex:1;padding:8px;font-size:12px}
-.security-intro{background:radial-gradient(ellipse at 50% 35%,#650719 0,transparent 42%),radial-gradient(ellipse at 50% 100%,#25030b 0,transparent 55%),#020204f8}
-.security-frame{width:min(700px,100%);border:1px solid #f02b48;background:linear-gradient(155deg,#19070df7,#050508fa);box-shadow:0 0 100px #f0002f55,inset 0 0 50px #ef233c14}
-.security-frame:after{content:"";position:absolute;inset:-50%;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,#ff263b0b 4px);animation:scanDrift 7s linear infinite}
-.security-art{width:min(210px,52vw);height:auto;margin:0 auto 8px;display:block;filter:drop-shadow(0 0 18px #ff173f88);animation:skullFloat 3.5s ease-in-out infinite}
-.security-mark{display:none}
-.security-kicker{color:#ff405b;text-shadow:0 0 12px #f03;letter-spacing:5px}
-.security-frame h1{font-family:ui-monospace,monospace;letter-spacing:3px}
-.security-frame .security-warning{color:#ff536b;text-shadow:0 0 10px #f002}
-.security-typed{min-height:132px;white-space:pre-line;direction:rtl;text-align:center;color:#f4dfe3;font:600 15px/2 ui-monospace,monospace;text-shadow:0 0 10px #ff1744}
-.security-typed:after{content:"▋";color:#ff304e;animation:cursorBlink .8s steps(2) infinite}
-.security-controls{display:flex;gap:9px;flex-wrap:wrap}
-.security-controls button{flex:1;min-width:170px}
-.security-frame button:disabled{opacity:.4;cursor:wait;transform:none}
-.security-frame small{display:block;margin-top:10px}
-.login{position:relative;overflow:hidden;border-color:#a31d35;box-shadow:0 0 42px #e11d4820,inset 0 0 30px #e11d480c}
-.login:before{content:"☠";position:absolute;left:-20px;top:-34px;font-size:150px;color:#ef233c0c;pointer-events:none;transform:rotate(-18deg)}
-.login h2{color:#ff6478;text-shadow:0 0 15px #e11d4855}
-.login .muted{color:#c5aeb5}
-.login-art{display:flex;align-items:center;justify-content:center;gap:10px;color:#ff405b;font:700 11px ui-monospace,monospace;letter-spacing:3px;margin-bottom:12px}
-.login-art span{font-size:30px;filter:drop-shadow(0 0 12px #f03)}
-#password{direction:ltr;text-align:center;letter-spacing:4px;border-color:#722235;background:#080408}
-#loginForm button{font-weight:800;letter-spacing:2px;box-shadow:0 0 22px #e11d4830}
-#loginError{color:#ff526d;text-align:center}
-@keyframes skullFloat{50%{transform:translateY(-7px) rotate(-1deg);filter:drop-shadow(0 0 27px #ff173faa)}}
-@keyframes cursorBlink{50%{opacity:0}}
-@keyframes scanDrift{to{transform:translateY(24px)}}
-@media(prefers-reduced-motion:reduce){.security-art,.security-frame:after{animation:none}.security-typed:after{animation:none}}
-
-/* MANW Arabic black-terminal visual layer */
-:root{--red:#ff2348;--bg:#030406;--panel:#0b0d12;--line:#4a1523;--muted:#a7a0aa;--white:#f7f1f3}
-body{background:radial-gradient(ellipse at 88% 0%,#5b071b 0,transparent 30%),radial-gradient(ellipse at 4% 85%,#260711 0,transparent 32%),#030406;color:#f7f1f3}
-body:before{opacity:.12;background-image:linear-gradient(#ff234812 1px,transparent 1px),linear-gradient(90deg,#ff234812 1px,transparent 1px);background-size:28px 28px}
-body:after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.12;background:repeating-linear-gradient(0deg,transparent 0 3px,#ff30400c 4px);mix-blend-mode:screen}
-.wrap{position:relative;z-index:1}
-.brand{position:relative}
-.brand:after{content:"〔 نظام مانـو الأسود • وصول مصرح به فقط 〕";display:block;margin:14px auto 0;color:#ff536d;font:700 10px/1.8 ui-monospace,monospace;letter-spacing:1px;text-shadow:0 0 12px #ff1744}
-.brand h1,.section-title,.panel h2,.panel h3{color:#ff526d;text-shadow:0 0 14px #e11d4844}
-.brand p{color:#ff9aa8;letter-spacing:2px}
-.panel{background:linear-gradient(145deg,#111018f2,#07080df5);border:1px solid #511626;box-shadow:0 14px 45px #000b,0 0 20px #e11d4810,inset 0 0 22px #e11d4808;position:relative}
-.panel:before{content:"";position:absolute;top:0;right:18px;width:54px;height:2px;background:#ff2348;box-shadow:0 0 12px #ff2348}
-.section-title{font-family:system-ui,sans-serif;font-weight:800}
-.metric{border-color:#652035}
-.metric small{color:#ff9aaa}
-.metric strong{color:#fff;text-shadow:0 0 14px #ff234855}
-button{border-color:#a51e3a;background:linear-gradient(135deg,#570b1c,#bd1237 60%,#ed2148);box-shadow:0 0 13px #ed214822;color:#fff}
-button.secondary{background:linear-gradient(135deg,#11131a,#21101a);border-color:#612036;color:#ffdce2}
-button.danger{background:linear-gradient(135deg,#21070d,#650d22);border-color:#a51e3a;color:#ff9aaa}
-input,textarea,select{background:#050609;border-color:#542033;color:#fff}
-input:focus,textarea:focus,select:focus{border-color:#ff2348;box-shadow:0 0 0 3px #ff234822,0 0 18px #ff234822}
-.status,.muted{color:#c2b5bd}
-.dot.on{box-shadow:0 0 14px #30d68b,0 0 26px #30d68b55}
-.stream,.media-item,.command-card{border-color:#4a1828;background:#050609;box-shadow:inset 0 0 18px #e11d4809}
-.live{background:#a10d2b;box-shadow:0 0 14px #ff234855}
-.command-code{color:#ff536d;text-shadow:0 0 9px #ff234855}
-.log-row{border-color:#32121d}
-.log-row time{color:#ff8799}
-.foot{color:#ff6178;text-shadow:0 0 12px #ff234833}
-a{color:#ff8295}
-.security-frame,.login{border-color:#ed2348;box-shadow:0 0 55px #e11d4830,inset 0 0 28px #e11d4810}
-.security-kicker,.login-art{color:#ff536d}
-.security-typed{font-family:system-ui,sans-serif;letter-spacing:.2px}
-@keyframes terminalFlicker{0%,100%{opacity:1}48%{opacity:.94}50%{opacity:.82}52%{opacity:1}}
-.brand .sigil{animation:securityPulse 2.4s infinite,terminalFlicker 5s infinite}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important}}
-
-
-/* MANW personal hacker identity */
-.identity-card{position:relative;display:flex;align-items:center;justify-content:center;gap:20px;max-width:680px;margin:0 auto 28px;padding:18px 22px;border:1px solid #762235;border-radius:18px;background:linear-gradient(115deg,#08090df2,#210811ed 58%,#09090df2);box-shadow:0 0 34px #ef233c20,inset 0 0 24px #ef233c0b;overflow:hidden;text-align:right}
-.identity-card:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 5px,#ff243a08 6px 7px);pointer-events:none}
-.identity-art{width:104px;min-width:104px;height:112px;filter:drop-shadow(0 0 12px #ef233c66)}
-.identity-copy{position:relative;z-index:1}.identity-kicker{color:#ff526b;font:700 10px ui-monospace,monospace;letter-spacing:2px;margin:0 0 7px}.identity-name{font-size:clamp(20px,4vw,30px);font-weight:900;color:#fff;margin:0;text-shadow:0 0 16px #ef233c8a}.identity-tag{color:#ff526b;font-size:clamp(15px,3vw,21px);font-weight:800;letter-spacing:1px;margin:8px 0 0;text-shadow:0 0 14px #ef233c66}.identity-status{color:#9da0ad;font:10px ui-monospace,monospace;margin:9px 0 0;direction:ltr;text-align:right}
-@media(max-width:480px){.identity-card{gap:12px;padding:14px}.identity-art{width:82px;min-width:82px;height:92px}}
-</style>
-</head>
-<body><div id="securityIntro" class="security-intro" role="dialog" aria-modal="true" aria-labelledby="securityTitle">
-  <div class="security-frame">
-    <svg class="security-art" viewBox="0 0 240 220" role="img" aria-label="رسم جمجمة مرعب">
-      <defs><linearGradient id="bone" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0f1"/><stop offset=".55" stop-color="#a9a0a8"/><stop offset="1" stop-color="#4b303b"/></linearGradient><filter id="redGlow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-      <path d="M31 90 10 43l52 20Q86 16 120 17q44 0 59 46l51-20-18 56q10 59-34 83v25H62v-25Q20 154 31 90Z" fill="url(#bone)" stroke="#ff405b" stroke-width="3"/>
-      <path d="M54 100q13-29 43-17l-9 37-32 12-9-15Zm132 0q-13-29-43-17l9 37 32 12 9-15Z" fill="#080307" stroke="#5d1828" stroke-width="3"/>
-      <path d="m58 107 29 8-23 10Zm124 0-29 8 23 10Z" fill="#ff183f" filter="url(#redGlow)"/>
-      <path d="m110 125 10-18 10 18-10 13Z" fill="#1a0810" stroke="#6b2332" stroke-width="2"/>
-      <path d="M72 157q48 26 96 0l-7 32H79Z" fill="#10080d" stroke="#8c3447" stroke-width="3"/>
-      <path d="M91 158v27m19-23v27m20-27v27m19-31v27" stroke="#d9cbd0" stroke-width="7"/>
-      <path d="m36 76-18-22m184 22 18-22M50 184l-20 20m160-20 20 20" stroke="#ef233c" stroke-width="3" opacity=".8"/>
-    </svg>
-    <p class="security-kicker">MANW • BLACK SYSTEM • CLASSIFIED</p>
-    <h1 id="securityTitle">☠ BLACK GATE ☠</h1>
-    <h2>لا تعبر هذه البوابة دون تصريح</h2>
-    <div class="security-rule"></div>
-    <p id="securityTyped" class="security-typed" aria-live="polite"></p>
-    <p class="security-warning">⚠ الوصول إلى لوحة التحكم محمي بكلمة مرور. لا توجد مراقبة أو صلاحيات خفية.</p>
-    <p class="security-consent">الكاميرا والموقع ومشاركة الشاشة لا تعمل إلا بموافقة واضحة من صاحب الهاتف.</p>
-    <div class="security-controls">
-      <button id="enterSecurityGate" type="button" disabled>انتظر اكتمال الرسالة...</button>
-      <button id="alarmToggle" class="secondary" type="button">🔊 تشغيل صوت الإنذار</button>
-    </div>
-    <small>╔══ MANW BLACK SYSTEM • AUTHORIZED ACCESS ONLY ══╗</small>
-  </div>
-</div>
-<main class="wrap">
-<header class="brand"><div class="sigil">☠</div><h1>𝓜𝓐𝓝𝓦𓄿𝓐𝓗𝓜𝓔𝓓</h1><p>SHADOW CONTROL SYSTEM</p></header>
-<section class="identity-card" aria-label="هوية MANW الشخصية">
-<svg class="identity-art" viewBox="0 0 120 130" role="img" aria-label="رسم هاكر بغطاء رأس أحمر وأسود"><defs><linearGradient id="hoodRed" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff526b"/><stop offset="1" stop-color="#6e071d"/></linearGradient><filter id="hoodGlow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path d="M14 116Q17 83 32 69L25 43Q30 8 60 7Q91 8 96 43L88 69Q104 83 106 116Z" fill="#09090d" stroke="url(#hoodRed)" stroke-width="4"/><path d="M28 52Q32 16 60 16Q88 16 92 52L82 77Q60 65 38 77Z" fill="#180710" stroke="#a51632" stroke-width="2"/><path d="M33 67Q60 51 87 67L79 88Q60 99 41 88Z" fill="#030407" stroke="#7f152b" stroke-width="2"/><path d="M42 72l13-4 5 5 5-5 13 4-7 9H49Z" fill="#ff304e" filter="url(#hoodGlow)"/><path d="M22 104Q60 85 98 104L105 125H15Z" fill="#11131b" stroke="#8c142d" stroke-width="2"/><path d="M9 47 2 39m109 8 7-8M19 18l-8-8m90 8 8-8" stroke="#ff304e" stroke-width="2" opacity=".8"/></svg>
-<div class="identity-copy"><p class="identity-kicker">◈ SYSTEM IDENTITY • AUTHORIZED CREATOR</p><h2 class="identity-name">أحمد مخترق القوانين</h2><p class="identity-tag">𝑴𝑨𝑵𝑾𓄿𝑨𝑯𝑴𝑬𝑫</p><p class="identity-status">ID: AHMED // SYSTEM: MANW // MODE: BLACK-RED</p></div>
-</section>
-<section id="login" class="panel login hidden"><div class="login-art"><span>☠</span> MANW BLACK ACCESS <span>☠</span></div><h2>بوابة الدخول السرية</h2><p class="muted">أدخل كلمة المرور الصحيحة لفتح لوحة التحكم.</p><form id="loginForm"><label for="password">كلمة المرور السرية</label><input id="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="ENTER ACCESS KEY"><button class="wide">☠ فتح النظام ☠</button></form><div id="loginError" class="error"></div></section>
+:root{color-scheme:dark;--bg:#08090d;--panel:#13151e;--line:#303341;--red:#ed2344;--muted:#a5a8b3;--white:#f5f5f7}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#48101f 0,transparent 48%),var(--bg);color:var(--white);font-family:system-ui,sans-serif}
+.wrap{max-width:1000px;margin:auto;padding:22px 16px 55px}.brand{text-align:center;padding:22px 8px 28px}.sigil{font-size:38px;color:var(--red);text-shadow:0 0 25px #ed234477}.brand h1{font-size:clamp(25px,6vw,42px);margin:8px 0}.brand p,.muted{color:var(--muted);line-height:1.8}.eyebrow{color:#ff7185;font-size:11px;letter-spacing:2px}
+.card{background:linear-gradient(145deg,#171923,#0e1016);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 14px;box-shadow:0 15px 45px #0006}
+.login{max-width:430px;margin:auto}.hidden{display:none!important}h2{font-size:17px;margin:0 0 12px}label{display:block;font-size:13px;color:#c4c6ce;margin:12px 0 6px}
+input{width:100%;background:#08090d;border:1px solid #393d4b;border-radius:10px;padding:12px;color:white;font:inherit}input[type=file]{padding:9px}button{border:1px solid #9c2039;background:linear-gradient(135deg,#8d1028,#e11d48);color:white;border-radius:10px;padding:11px 15px;font:inherit;font-weight:700;cursor:pointer}button.secondary{background:#20232d;border-color:#414554}button.danger{background:#35101a;border-color:#8c2940;color:#ff9aaa}button:disabled{opacity:.45;cursor:not-allowed}.wide{width:100%;margin-top:14px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}.actions>*{flex:1}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.metric{background:#090b11;border:1px solid #292d39;border-radius:12px;padding:14px}.metric small{color:var(--muted)}.metric strong{display:block;font-size:20px;margin-top:7px;overflow-wrap:anywhere}.notice{border:1px solid #713043;background:#260d16;border-radius:13px;padding:14px;line-height:1.8;margin-bottom:14px}.notice strong{color:#ff7185}.error{color:#ff9aaa;min-height:22px;font-size:13px}.media{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.item{border:1px solid var(--line);background:#090a10;border-radius:11px;overflow:hidden}.item img,.item video{display:block;width:100%;aspect-ratio:1;object-fit:cover}.item p{font-size:12px;padding:8px;margin:0;overflow-wrap:anywhere}.item .actions{padding:0 8px 8px}.logs{max-height:300px;overflow:auto}.log{padding:9px 2px;border-bottom:1px solid #292d39;font-size:13px}.log time{display:block;color:var(--muted);font-size:11px;margin-top:4px}.code{font-size:28px;letter-spacing:6px;color:#ff7185;font-weight:900;direction:ltr;text-align:center;padding:12px}.foot{text-align:center;color:#777b88;font-size:11px;margin-top:24px}
+</style></head>
+<body><main class="wrap">
+<header class="brand"><div class="sigil">☠</div><div class="eyebrow">BLACK SYSTEM • SAFE BUILD</div><h1>𝓜𝓐𝓝𝓦 𓄿 𝓐𝓗𝓜𝓔𝓓</h1><p>لوحة تحكم MANW الآمنة</p></header>
+<div class="notice"><strong>تنبيه أمان:</strong> هذه النسخة لا توفر تحكمًا عن بُعد بالكاميرا أو الميكروفون أو الشاشة أو اللمس أو الموقع. الربط يعرض حالة اتصال أساسية فقط. رفع الصور والفيديو يتم يدويًا من صاحب الحساب.</div>
+<section id="login" class="card login"><h2>تسجيل دخول المدير</h2><form id="loginForm"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" required><button class="wide">دخول</button></form><p id="loginError" class="error" aria-live="polite"></p></section>
 <section id="dashboard" class="hidden">
-<div class="top"><div class="status"><span id="dot" class="dot"></span><span id="connection">جاري فحص الاتصال…</span></div><div class="actions" style="margin:0"><button id="themeChange" class="secondary">تغيير الخلفية</button><button id="customBackground" class="secondary" type="button">اختيار صورة من الجهاز</button><button id="resetBackground" class="secondary" type="button">استعادة الخلفية</button><input id="backgroundFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><button id="logout" class="secondary">تسجيل الخروج</button></div></div>
-<div class="grid">
-<div class="panel metric"><small>حالة الهاتف</small><strong id="phone">غير مقترن</strong></div>
-<div class="panel metric"><small>البطارية</small><strong id="battery">—</strong></div>
-<div class="panel metric"><small>حالة الكاميرا</small><strong id="camera">متوقفة</strong></div>
-<div class="panel metric"><small>الوسائط المحفوظة</small><strong id="count">0</strong></div>
-</div>
-<section class="panel" style="margin-bottom:16px"><h2 class="section-title">🌐 جودة الإنترنت على الهاتف</h2><div class="grid" style="margin:0">
-<div class="metric"><small>نوع الاتصال</small><strong id="networkType">—</strong></div>
-<div class="metric"><small>زمن الاستجابة للموقع</small><strong id="networkPing">—</strong></div>
-<div class="metric"><small>تقدير التنزيل</small><strong id="networkDown">—</strong></div>
-<div class="metric"><small>تقدير الرفع</small><strong id="networkUp">—</strong></div>
-<div class="metric"><small>قوة الإشارة</small><strong id="networkSignal">—</strong></div>
-<div class="metric"><small>التقييم التقريبي</small><strong id="networkQuality">بانتظار الهاتف</strong></div>
-</div><p class="muted">السرعات المعروضة تقديرات من اتصال أندرويد، وزمن الاستجابة هو وقت وصول آخر نبضة من الهاتف إلى الموقع والعودة. القيم تتحدث تلقائيًا.</p></section>
-<div class="layout">
-<section class="panel"><h2 class="section-title">◉ كاميرا الهاتف والتقاط الصور</h2><div class="stream" id="cameraStream"><button class="expand-btn secondary" id="cameraExpand" type="button">⛶ ملء الشاشة</button><span id="liveBadge" class="live hidden">LIVE</span><img id="frame" class="hidden" alt="معاينة الكاميرا"><div id="streamPlaceholder" class="placeholder">☠<br><br>في انتظار إطارات الكاميرا<br><small>اربط الهاتف ووافق على جلسة الكاميرا من إشعار التطبيق.</small></div></div>
-<section class="panel" id="textUltraPanel" style="margin-top:14px">
-<h2 class="section-title">▣ MANW TEXT ULTRA — معالج المستندات</h2>
-<p class="muted">ارفع صورة ورقة أو شاشة. المعالجة تتم داخل المتصفح على جهازك، وتحتفظ بالأصل دون تعديل.</p>
-<div class="actions"><input id="textUltraFile" type="file" accept="image/*" style="max-width:100%"><button id="textUltraRun" type="button" disabled>⚡ تحسين وضوح الحروف</button><button id="textUltraReset" type="button" class="secondary" disabled>إعادة للأصل</button><button id="textUltraDownload" type="button" class="secondary" disabled>تنزيل الصورة المحسّنة</button></div>
-<div class="inspect-tools"><label for="textUltraMode">نوع المعالجة</label><select id="textUltraMode"><option value="balanced">نص واضح — يحافظ على تدرجات الحروف</option><option value="strong">نص قوي — تباين أعلى</option><option value="bw">أبيض وأسود — للمستندات عالية الوضوح</option></select></div>
-<div class="split"><div><p class="muted">الصورة الأصلية</p><img id="textUltraOriginal" alt="الأصل" style="width:100%;max-height:420px;object-fit:contain;background:#050609;border-radius:10px"></div><div><p class="muted">النتيجة المحسّنة</p><canvas id="textUltraCanvas" style="width:100%;max-height:420px;object-fit:contain;background:#050609;border-radius:10px"></canvas></div></div>
-<p id="textUltraStatus" class="muted" aria-live="polite">اختار صورة للبدء. أفضل نتيجة تكون مع صورة ثابتة ومركّزة وإضاءة جيدة.</p>
-</section>
-<div class="inspect-tools"><label for="viewZoom">تكبير المعاينة</label><input id="viewZoom" type="range" min="1" max="4" step="0.1" value="1"><span id="viewZoomValue" class="muted">1.0×</span><button type="button" id="viewReset" class="secondary">إعادة ضبط</button><button type="button" id="viewEnhance" class="secondary">تحسين وضوح النص</button></div><div class="actions"><button data-command="camera_start">طلب الكاميرا الخلفية</button><button data-command="camera_front_start">طلب بث الكاميرا الأمامية</button><button data-command="capture">التقاط فوري وحفظ</button><button data-command="capture_front">تصوير أمامي</button><button data-command="capture_back">تصوير خلفي</button><button data-command="focus_center" class="secondary">تركيز تلقائي</button><button data-command="camera_stop" class="danger">إيقاف الكاميرا</button></div><div class="panel" style="margin-top:14px;padding:14px;background:#09070b"><h3 class="section-title">◖ الصوت المباشر من الهاتف</h3><p class="muted">طلب الميكروفون يحتاج موافقة من الهاتف. بعد الموافقة اضغط تشغيل الصوت هنا لسماع البث.</p><div class="actions"><button data-command="audio_start">طلب تفعيل الميكروفون</button><button id="audioListen" class="secondary" type="button">▶ تشغيل الصوت بالموقع</button><button data-command="audio_stop" class="danger">إيقاف الميكروفون</button></div><div id="audioStatus" class="muted" aria-live="polite">الصوت متوقف.</div></div>
-<div style="margin-top:18px"><label for="zoomControl">تقريب الكاميرا — Zoom</label><input id="zoomControl" type="range" min="0" max="1" step="0.02" value="0" style="padding:0;accent-color:#ef233c"><div class="muted" id="zoomValue">1× — تقريب عادي</div></div>
-<p class="muted">تحكم في التقريب والتركيز أثناء جلسة الكاميرا التي توافق عليها من الهاتف. سلاسة البث تتأثر بسرعة الإنترنت وإمكانيات الهاتف.</p></section>
-<aside class="panel"><h2 class="section-title">إعدادات النظام</h2><p class="muted">اقتران الهاتف يتم برمز مؤقت من داخل التطبيق. لن يتم تشغيل الكاميرا عن بُعد دون موافقة صريحة على الهاتف.</p><button id="pair" class="wide secondary">إنشاء رمز اقتران</button><div id="pairCode" class="muted"></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3 class="section-title">تغيير كلمة المرور</h3><form id="passwordForm"><label>كلمة المرور الحالية</label><input id="currentPassword" type="password" required><label>كلمة المرور الجديدة</label><input id="newPassword" type="password" minlength="10" required><button class="wide">حفظ كلمة المرور الجديدة</button></form><div id="passwordMessage" class="error"></div></aside>
-</div>
-<section class="panel" style="margin-top:14px" id="powerPanel">
-<h2 class="section-title">⚡ قائمة الطاقة وإدارة الجلسة</h2>
-<p class="muted">تقدر تنهي جلسة MANW من هنا. إيقاف الهاتف أو إعادة تشغيله غير متاحين لهذا التطبيق العادي؛ أندرويد لا يمنح هذه الصلاحيات من نافذة موافقة عادية.</p>
-<div class="command-grid">
-<article class="command-card"><div class="command-head"><strong>إيقاف تشغيل الهاتف</strong><span class="badge">غير متاح</span></div><p>يتطلب تطبيق نظام أو صلاحية نظام خاصة. الزر معطّل حتى لا يوهمك بتنفيذ الأمر.</p><button type="button" class="secondary" disabled>غير مدعوم على هذا الجهاز</button></article>
-<article class="command-card"><div class="command-head"><strong>إعادة تشغيل الهاتف</strong><span class="badge">غير متاح</span></div><p>يتطلب تهيئة الجهاز كـ Device Owner أو امتياز نظام مناسب، وليس إذنًا عاديًا.</p><button type="button" class="secondary" disabled>غير مدعوم على هذا الجهاز</button></article>
-</div>
-<div class="actions"><button id="powerStopSession" class="danger" type="button">⏻ إنهاء جلسة MANW على الهاتف</button><button id="powerStopAudio" class="secondary" type="button">إيقاف سماع الصوت</button></div>
-<p id="powerStatus" class="muted" aria-live="polite">الجلسة تستمر حتى توقفها من هنا أو من الهاتف. ستظل حالة الهاتف مرتبطة بالموقع.</p>
-</section>
-<section class="panel" style="margin-top:14px" id="locationPanel"><h2 class="section-title">⌖ موقع الهاتف المباشر</h2><p class="muted" id="locationStatus">لا توجد مشاركة موقع نشطة. اطلب فتح شاشة الموافقة على الهاتف، ثم اختر «موافقة وبدء الموقع المباشر».</p><div class="actions"><button id="locationRequest">طلب موافقة مشاركة الموقع</button><button id="locationStop" class="danger">طلب إيقاف المشاركة</button><button id="locationRefresh" class="secondary">تحديث العرض</button></div><iframe id="locationMap" title="خريطة موقع الهاتف" hidden loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:280px;border:1px solid var(--line);border-radius:12px;margin-top:12px"></iframe><div id="locationDetails" class="muted"></div><p class="muted">لن يبدأ التتبع بمجرد الضغط من الموقع؛ يجب أن يوافق صاحب الهاتف من شاشة MANW. أثناء المشاركة يظهر إشعار دائم على الهاتف ويمكن إيقافها من الإشعار أو من هنا.</p></section>
-<section class="panel" style="margin-top:14px" id="phoneControlPanel"><h2 class="section-title">☠ التحكم الكامل في الهاتف — FULL DEVICE CONTROL</h2><p class="muted">الشاشة المعروضة هي شاشة الهاتف بالكامل، مش واتساب بس. اضغط أو اسحب داخل الصورة للتحكم في أي تطبيق ظاهر على الهاتف.</p><div class="stream" id="phoneStream"><span class="live hidden" id="phoneLive">PHONE LIVE</span><img id="phoneScreenFrame" class="hidden" alt="شاشة الهاتف بالكامل"><div id="phonePlaceholder" class="placeholder">ابدأ مشاركة الشاشة ووافق من الهاتف لعرض الشاشة بالكامل هنا</div></div><div class="actions"><button id="screenStart">طلب عرض شاشة الهاتف</button><button id="screenStop" class="danger">إيقاف مشاركة الشاشة</button></div><p id="screenStatus" class="muted" aria-live="polite">بانتظار موافقة مشاركة الشاشة.</p><div class="actions"><button id="accessibilityRequest" class="secondary">طلب تفعيل التحكم باللمس</button><span id="accessibilityStatus" class="muted" aria-live="polite">جاري فحص حالة إمكانية الوصول…</span></div><div class="actions"><button id="phoneBack" class="secondary">رجوع</button><button id="phoneHome" class="secondary">الرئيسية</button><button id="phoneExpand" class="secondary">ملء الشاشة</button></div><div class="inspect-tools"><label for="phoneSize">حجم نافذة شاشة الهاتف</label><input id="phoneSize" type="range" min="50" max="100" step="5" value="100"><span id="phoneSizeValue" class="muted">100%</span></div><p class="muted">تقدر تفتح أي تطبيق من الهاتف نفسه ثم تتحكم فيه من هنا. التحكم باللمس يتطلب تفعيل خدمة إمكانية الوصول يدويًا من إعدادات أندرويد، ومشاركة الشاشة تتطلب موافقتك الظاهرة على الهاتف.</p><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3 class="section-title">فتح واتساب على الهاتف</h3><div class="split"><div><label for="waPhone">رقم واتساب مع مفتاح الدولة</label><input id="waPhone" type="tel" inputmode="tel" placeholder="مثال: 201xxxxxxxxx" autocomplete="off"></div><div><label for="waMessage">رسالة اختيارية</label><input id="waMessage" type="text" maxlength="1000" placeholder="اكتب رسالة لتجهيزها فقط" autocomplete="off"></div></div><div class="actions"><button id="waOpen">طلب فتح واتساب</button><button id="waClear" class="secondary">مسح الحقول</button></div><p id="waStatus" class="muted" aria-live="polite">لا تتم قراءة المحادثات أو إرسال الرسائل تلقائيًا؛ راجع وأرسل يدويًا من واتساب.</p></section>
-<section class="panel" style="margin-top:14px" id="telegramCommandsPanel"><div class="top"><div><h2 class="section-title">⌘ مكتبة أوامر تيليجرام</h2><p class="muted">قائمة الأوامر المدعومة في MANW ووظيفة كل أمر. تقدر تنسخ أي أمر وتحفظه في قائمتك.</p></div><span class="command-count" id="commandCount"></span></div><div class="command-tools"><input id="commandSearch" type="search" placeholder="ابحث باسم الأمر أو وظيفته"><button id="saveCommandList" class="secondary" type="button">حفظ القائمة</button><button id="restoreCommandList" class="secondary" type="button">استعادة القائمة</button></div><div id="telegramCommandList" class="command-grid"></div><p class="muted" id="commandSaveStatus" aria-live="polite">القائمة محفوظة محليًا في هذا المتصفح عند الضغط على «حفظ القائمة».</p></section><section class="panel" style="margin-top:14px"><div class="top"><h2 class="section-title">سجل العمليات</h2><button id="clearLogs" class="danger">مسح السجلات القديمة</button></div><div id="logs"><p class="muted">لا توجد سجلات بعد.</p></div></section><section class="panel" style="margin-top:14px"><div class="top"><div><h2 class="section-title">معرض الوسائط</h2><p class="muted">حذف الصور القديمة من المعرض على الموقع فقط. الفيديوهات وصور الهاتف الأصلية لن تتأثر.</p></div><button id="clearOldImages" class="danger" type="button">مسح الصور القديمة</button></div><div class="media-toolbar"><button id="selectAllImages" class="secondary" type="button">تحديد كل الصور</button><button id="deleteSelectedImages" class="danger" type="button" disabled>حذف المحدد</button><button id="downloadSelectedImages" class="secondary" type="button" disabled>تنزيل المحدد</button><span id="mediaSelectionCount" class="muted" aria-live="polite">لم يتم تحديد صور</span></div><div id="media" class="media"><p class="muted">لا توجد صور أو فيديوهات مرفوعة حتى الآن.</p></div><p id="mediaCleanupStatus" class="muted" aria-live="polite"></p></section>
-</section><footer class="foot">MANW CONTROL • SECURE REMOTE ACCESS</footer></main>
+<div class="card"><div class="row"><h2>حالة النظام</h2><button id="logout" class="secondary" type="button">تسجيل الخروج</button></div><div class="grid">
+<div class="metric"><small>حالة الهاتف</small><strong id="paired">غير مقترن</strong></div>
+<div class="metric"><small>آخر اتصال</small><strong id="lastSeen">—</strong></div>
+<div class="metric"><small>البطارية</small><strong id="battery">—</strong></div>
+<div class="metric"><small>نوع الشبكة</small><strong id="network">—</strong></div>
+<div class="metric"><small>الوسائط المحفوظة</small><strong id="mediaCount">0</strong></div>
+<div class="metric"><small>حالة الخدمة</small><strong id="service">تعمل</strong></div>
+</div><p id="statusMessage" class="muted">يتم تحديث الحالة تلقائيًا.</p></div>
+<div class="card"><h2>ربط الهاتف</h2><p class="muted">أنشئ رمزًا مؤقتًا وأدخله داخل تطبيق MANW على الهاتف. لا يمنح هذا الرمز صلاحيات كاميرا أو ميكروفون أو شاشة.</p><button id="pairButton" type="button">إنشاء رمز اقتران</button><div id="pairCode" class="code"></div><p id="pairMessage" class="muted"></p></div>
+<div class="card"><h2>تغيير كلمة المرور</h2><form id="passwordForm"><label for="currentPassword">كلمة المرور الحالية</label><input id="currentPassword" type="password" autocomplete="current-password" required><label for="newPassword">كلمة المرور الجديدة (10 أحرف على الأقل)</label><input id="newPassword" type="password" minlength="10" autocomplete="new-password" required><button class="wide">حفظ كلمة المرور</button></form><p id="passwordMessage" class="error"></p></div>
+<div class="card"><h2>الخلفية</h2><p class="muted">اختر صورة لتكون خلفية لوحة التحكم، أو استعد الخلفية الأصلية.</p><input id="backgroundFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><div class="actions"><button id="saveBackground" type="button">حفظ الخلفية</button><button id="resetBackground" type="button" class="secondary">استعادة الأصلية</button></div><p id="backgroundMessage" class="muted"></p></div>
+<div class="card"><h2>معرض الوسائط</h2><p class="muted">رفع يدوي من جهازك. الحد الأقصى 40 ميجابايت للملف.</p><input id="mediaFile" type="file" accept="image/*,video/*"><div class="actions"><button id="uploadMedia" type="button">رفع إلى المعرض</button><button id="refreshMedia" type="button" class="secondary">تحديث المعرض</button></div><p id="mediaMessage" class="muted"></p><div id="media" class="media"></div></div>
+<div class="card"><div class="row"><h2>سجل العمليات</h2><button id="clearLogs" class="danger" type="button">مسح السجل</button></div><div id="logs" class="logs muted">لا توجد سجلات.</div></div>
+</section><footer class="foot">MANW • BLACK / RED • SAFE BUILD</footer></main>
 <script>
 const $=id=>document.getElementById(id);
-const gateMessage="╔══ MANW BLACK SYSTEM ══╗\n☠️ CLASSIFIED ACCESS\nأنت الآن أمام بوابة النظام.\nالفضول قد يقودك إلى أماكن لم تتوقعها.\nهل تجرؤ على المتابعة؟";
-let gateIndex=0;
-const gateOutput=$("securityTyped"),gateButton=$("enterSecurityGate");
-const typingTimer=setInterval(()=>{if(gateIndex<gateMessage.length){gateOutput.textContent+=gateMessage[gateIndex++]}else{clearInterval(typingTimer);gateButton.disabled=false;gateButton.textContent="☠ متابعة إلى تسجيل الدخول ☠"}},48);
-gateButton?.addEventListener("click",()=>{if(gateButton.disabled)return;$("securityIntro")?.classList.add("dismissed");$("login")?.classList.remove("hidden");$("password")?.focus()});
-let alarmContext=null,alarmOscillator=null,alarmGain=null,alarmPulse=null,alarmOn=false;
-$("alarmToggle")?.addEventListener("click",async()=>{const button=$("alarmToggle");try{if(alarmOn){clearInterval(alarmPulse);alarmOscillator?.stop();await alarmContext?.close();alarmContext=null;alarmOn=false;button.textContent="🔊 تشغيل صوت الإنذار";return}const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)throw new Error("الصوت غير مدعوم في هذا المتصفح");alarmContext=new AudioCtx();alarmOscillator=alarmContext.createOscillator();alarmGain=alarmContext.createGain();alarmOscillator.type="sawtooth";alarmOscillator.frequency.value=740;alarmGain.gain.value=0;alarmOscillator.connect(alarmGain);alarmGain.connect(alarmContext.destination);alarmOscillator.start();let high=false;alarmPulse=setInterval(()=>{high=!high;alarmOscillator.frequency.setTargetAtTime(high?880:520,alarmContext.currentTime,.04);alarmGain.gain.setTargetAtTime(high ? 0.035 : 0,alarmContext.currentTime,.025)},420);alarmOn=true;button.textContent="🔇 إيقاف صوت الإنذار"}catch(e){button.textContent="الصوت غير متاح"}});async function api(url,options={}){const headers={...(options.headers||{})};if(!(options.body instanceof FormData)&&!headers["Content-Type"])headers["Content-Type"]="application/json";const r=await fetch(url,{credentials:"same-origin",...options,headers});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||"حدث خطأ");return data}
-function showLogin(){ $("login").classList.remove("hidden");$("dashboard").classList.add("hidden") }
-function showDashboard(){ $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");refresh();loadMedia();loadLogs();loadLocation();loadServerBackground();connectEvents() }
-$("loginForm").onsubmit=async e=>{e.preventDefault();$("loginError").textContent="";try{await api("/api/login",{method:"POST",body:JSON.stringify({password:$("password").value})});$("password").value="";showDashboard()}catch(err){$("loginError").textContent=err.message}};
-$("logout").onclick=async()=>{try{await api("/api/logout",{method:"POST"})}finally{showLogin()}};
-function formatKbps(v){if(!v)return "غير متاح";return v>=1000?(v/1000).toFixed(1)+" Mbps":v+" Kbps"}
-async function refresh(){try{const s=await api("/api/status");$("phone").textContent=s.paired?"مقترن":"غير مقترن";$("battery").textContent=s.battery==null?"—":s.battery+"%";$("camera").textContent=s.cameraActive?"نشطة":"متوقفة";$("count").textContent=s.mediaCount;const n=s.network||{};const phoneOnline=!!s.lastSeen&&(Date.now()-new Date(s.lastSeen).getTime()<12000);$("networkType").textContent=n.type||"—";$("networkPing").textContent=n.latencyMs?n.latencyMs+" ms":"—";$("networkDown").textContent=formatKbps(n.downstreamKbps);$("networkUp").textContent=formatKbps(n.upstreamKbps);$("networkSignal").textContent=n.signalDbm==null?"غير متاح":n.signalDbm+" dBm";$("networkQuality").textContent=!phoneOnline?"الهاتف غير متصل":(!n.updatedAt?"بانتظار الهاتف":(!n.latencyMs?"يتم القياس":(n.latencyMs<80?"ممتاز":n.latencyMs<180?"جيد":n.latencyMs<350?"متوسط":"ضعيف")));$("accessibilityStatus").textContent=s.accessibilityEnabled?"إمكانية الوصول مفعّلة — اللمس جاهز":"إمكانية الوصول غير مفعّلة — اضغط طلب التفعيل ثم وافق من الهاتف";$("accessibilityRequest").textContent=s.accessibilityEnabled?"إعادة فتح إعدادات إمكانية الوصول":"طلب تفعيل التحكم باللمس";$("dot").classList.toggle("on",s.paired&&!!s.lastSeen);$("connection").textContent=s.paired?(s.lastSeen?"آخر اتصال: "+new Date(s.lastSeen).toLocaleString("ar-EG"):"بانتظار الهاتف"):"الهاتف غير مقترن"}catch(e){$("connection").textContent=e.message}}
-async function loadLogs(){try{const d=await api("/api/logs");$("logs").innerHTML=d.items.length?d.items.map(x=>`<div class="log-row">${escapeHtml(x.message)}<time>${new Date(x.createdAt).toLocaleString("ar-EG")}</time></div>`).join(""):'<p class="muted">لا توجد سجلات محفوظة.</p>'}catch(e){$("logs").textContent=e.message}}
-function escapeHtml(v){return String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
-$("clearLogs")?.addEventListener("click",async()=>{if(!confirm("مسح سجل العمليات القديم؟ لن يتم حذف الصور أو ملفات الهاتف."))return;try{await api("/api/logs",{method:"DELETE"});await loadLogs()}catch(e){$("logs").textContent=e.message}});
-const themes=[["#08090d","#3b0712","#171a2d"],["#061018","#07344a","#10243b"],["#100817","#3d0b4b","#1d1538"],["#10100a","#3b2b08","#242015"]];let themeIndex=Number(localStorage.getItem("manwTheme")||0);function applyTheme(){const t=themes[themeIndex%themes.length];document.body.style.background=`radial-gradient(ellipse at 85% 0%,${t[1]} 0,transparent 34%),radial-gradient(ellipse at 5% 90%,${t[2]} 0,transparent 35%),${t[0]}`;localStorage.setItem("manwTheme",String(themeIndex))}applyTheme();$("themeChange")?.addEventListener("click",()=>{themeIndex=(themeIndex+1)%themes.length;applyTheme()});
-const bgDbRequest=indexedDB.open("manw-dashboard-settings",1);
-bgDbRequest.onupgradeneeded=()=>{if(!bgDbRequest.result.objectStoreNames.contains("settings"))bgDbRequest.result.createObjectStore("settings")};
-let customBgUrl=null;
-function openBgDb(){return new Promise((resolve,reject)=>{bgDbRequest.onsuccess=()=>resolve(bgDbRequest.result);bgDbRequest.onerror=()=>reject(bgDbRequest.error)})}
-async function saveBackgroundBlob(blob){const db=await openBgDb();await new Promise((resolve,reject)=>{const tx=db.transaction("settings","readwrite");tx.objectStore("settings").put(blob,"customBackground");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
-async function loadBackgroundBlob(){const db=await openBgDb();return new Promise((resolve,reject)=>{const tx=db.transaction("settings","readonly");const req=tx.objectStore("settings").get("customBackground");req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
-async function clearLocalBackground(){const db=await openBgDb();await new Promise((resolve,reject)=>{const tx=db.transaction("settings","readwrite");tx.objectStore("settings").delete("customBackground");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
-function useCustomBackground(blob){if(customBgUrl)URL.revokeObjectURL(customBgUrl);customBgUrl=URL.createObjectURL(blob);document.body.style.backgroundImage=`linear-gradient(#05060a99,#05060acc),url("${customBgUrl}")`;document.body.style.backgroundSize="auto,contain";document.body.style.backgroundPosition="center,center";document.body.style.backgroundAttachment="fixed,fixed";document.body.style.backgroundRepeat="no-repeat"}
-async function loadServerBackground(){try{const setting=await api("/api/settings/background");if(setting.exists){const response=await fetch("/api/settings/background/image",{credentials:"same-origin"});if(!response.ok)throw new Error("تعذر تحميل الخلفية المحفوظة");useCustomBackground(await response.blob());return}}catch(e){console.warn("Server background unavailable:",e)}try{const blob=await loadBackgroundBlob();if(blob)useCustomBackground(blob)}catch{}}
-$("customBackground")?.addEventListener("click",()=> $("backgroundFile").click());
-$("backgroundFile")?.addEventListener("change",async e=>{const file=e.target.files?.[0];if(!file)return;if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){alert("اختار صورة JPG أو PNG أو WEBP أو GIF.");e.target.value="";return}if(file.size>8*1024*1024){alert("حجم الصورة كبير. اختار صورة أقل من 8 ميجابايت.");e.target.value="";return}const btn=$("customBackground");btn.disabled=true;try{const form=new FormData();form.append("file",file);const response=await fetch("/api/settings/background",{method:"POST",body:form,credentials:"same-origin"});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"تعذر حفظ الخلفية");await saveBackgroundBlob(file).catch(()=>{});useCustomBackground(file);alert("تم حفظ الخلفية على حساب الموقع؛ هتفضل موجودة عند فتحه من أي جهاز بعد تسجيل الدخول.");}catch(err){alert("تعذر حفظ الخلفية: "+err.message)}finally{btn.disabled=false;e.target.value=""}});
-$("resetBackground")?.addEventListener("click",async()=>{if(!confirm("استعادة الخلفية الافتراضية وحذف الخلفية المخصصة المحفوظة؟"))return;try{await api("/api/settings/background",{method:"DELETE"});await clearLocalBackground().catch(()=>{});if(customBgUrl){URL.revokeObjectURL(customBgUrl);customBgUrl=null}applyTheme();alert("تمت استعادة الخلفية الافتراضية.")}catch(e){alert(e.message)}});
-
-
-let lastMapPoint=null;
-async function loadLocation(){try{const d=await api("/api/location");const p=d.location;if(!p){$("locationStatus").textContent="لا يوجد موقع مرسل بعد. اطلب موافقة صاحب الهاتف لبدء المشاركة."; $("locationDetails").innerHTML="";$("locationMap").hidden=true;return;}const age=Math.max(0,Math.floor((Date.now()-Number(p.timestamp))/1000));const maps="https://maps.google.com/?q="+encodeURIComponent(p.latitude+","+p.longitude);const fresh=age<90;const lat=Number(p.latitude),lon=Number(p.longitude);const pad=0.006;const bbox=[lon-pad,lat-pad,lon+pad,lat+pad].join("%2C");$("locationStatus").textContent=(fresh?"🟢 الموقع مباشر — آخر تحديث منذ "+age+" ثانية":"⚠️ آخر موقع محفوظ — قد لا يكون مباشرًا (منذ "+Math.floor(age/60)+" دقيقة)");if(!lastMapPoint||Math.abs(lat-lastMapPoint.lat)>0.0003||Math.abs(lon-lastMapPoint.lon)>0.0003){$("locationMap").src="https://www.openstreetmap.org/export/embed.html?bbox="+bbox+"&layer=mapnik&marker="+encodeURIComponent(lat+","+lon);lastMapPoint={lat,lon};}$("locationMap").hidden=false;$("locationDetails").innerHTML="الإحداثيات: "+escapeHtml(lat.toFixed(6))+", "+escapeHtml(lon.toFixed(6))+"<br>الدقة التقريبية: "+escapeHtml(Math.round(p.accuracy))+" متر<br>وقت الاستلام: "+new Date(p.receivedAt||p.timestamp).toLocaleString("ar-EG")+"<br><a href='"+maps+"' target='_blank' rel='noopener' style='color:#ff7b8b'>فتح في خرائط Google</a>";}catch(e){$("locationStatus").textContent=e.message}}
-$("powerStopSession")?.addEventListener("click",async()=>{if(!confirm("تأكيد إنهاء جلسة MANW على الهاتف؟ سيُوقف بث الصوت والكاميرا ومشاركة الشاشة النشطة."))return;const b=$("powerStopSession");b.disabled=true;$("powerStatus").textContent="جاري إرسال أمر إنهاء الجلسة للهاتف…";try{const result=await api("/api/control",{method:"POST",body:JSON.stringify({command:"session_stop"})});$("powerStatus").textContent=result.delivered?"تم إرسال أمر الإنهاء مباشرة للهاتف. انتظر تحديث الحالة.":"تم وضع أمر الإنهاء في قائمة الهاتف وسيُنفذ عند وصول الاتصال التالي.";}catch(e){$("powerStatus").textContent=e.message;}finally{b.disabled=false}});
-$("powerStopAudio")?.addEventListener("click",async()=>{try{await api("/api/control",{method:"POST",body:JSON.stringify({command:"audio_stop"})});$("audioStatus").textContent="تم طلب إيقاف الصوت.";$("powerStatus").textContent="تم إرسال طلب إيقاف الميكروفون.";}catch(e){$("powerStatus").textContent=e.message;}});
-$("locationRequest")?.addEventListener("click",async()=>{try{await api("/api/control",{method:"POST",body:JSON.stringify({command:"location_request"})});$("locationStatus").textContent="تم إرسال الطلب. افتح إشعار MANW على الهاتف واختر إرسال مرة واحدة أو بدء الموقع المباشر."}catch(e){$("locationStatus").textContent=e.message}});
-$("locationStop")?.addEventListener("click",async()=>{try{const r=await api("/api/control",{method:"POST",body:JSON.stringify({command:"location_stop"})});$("locationStatus").textContent=r.delivered?"تم إرسال طلب إيقاف مشاركة الموقع للهاتف.":"تم وضع طلب الإيقاف في قائمة الهاتف."; }catch(e){$("locationStatus").textContent=e.message}});
-$("locationRefresh")?.addEventListener("click",loadLocation);
-
-const telegramCommands=[
- ["/start","بدء البوت وإظهار رسالة الترحيب."],["/help","عرض قائمة أوامر MANW المتاحة."],["/status","عرض حالة المزامنة وآخر نتيجة مسجلة."],["/battery","عرض نسبة البطارية وحالة الشحن."],["/device","عرض موديل الهاتف وإصدار أندرويد وMANW."],["/storage","عرض مساحة التخزين الداخلية المتاحة."],["/network","عرض نوع اتصال الشبكة وحالة الإنترنت."],["/flash","تشغيل الفلاش أو إيقافه."],["/vibrate","إرسال اهتزاز تنبيهي قصير للهاتف."],["/ring","تشغيل نغمة تنبيه قصيرة."],["/volume","عرض مستوى صوت الوسائط."],["/brightness","عرض مستوى سطوع الشاشة."],["/apps","عرض التطبيقات الظاهرة في مشغّل الهاتف."],["/gallery","عرض عدد الصور والفيديوهات المتاحة حسب الأذونات."],["/notifications","عرض حالة إذن قراءة الإشعارات وإعداد إعادة التوجيه."],["/screen","طلب مشاركة مباشرة للشاشة بعد موافقة أندرويد."],["/screenshot","طلب لقطة شاشة واحدة بعد موافقة أندرويد."],["/record","عرض توضيح أن تسجيل الشاشة كملف غير متاح حاليًا."],["/camera","طلب تشغيل الكاميرا الخلفية بعد موافقة الهاتف."],["/capture","التقاط صورة واحدة من جلسة الكاميرا النشطة."],["/stopcamera","إيقاف جلسة الكاميرا."],["/send","بدء فحص الصور وإعادة إرسال الصور المعلّقة."],["/video_start 30","طلب تسجيل فيديو لمدة محددة بالثواني (من 5 إلى 300) بعد الموافقة."],["/video_stop","إيقاف تسجيل الفيديو النشط وحفظ المقطع وإرساله."],["/video_status","عرض حالة تسجيل الفيديو ومدته."],["/location","طلب إرسال موقع واحد بعد موافقة الهاتف."],["/delete_all_photos","طلب حذف الصور مع تأكيد صريح من أندرويد."]
-];
-const commandList=$("telegramCommandList"),commandSearch=$("commandSearch");
-function renderTelegramCommands(){const q=(commandSearch?.value||"").trim().toLowerCase();const filtered=telegramCommands.filter(([cmd,desc])=>(cmd+" "+desc).toLowerCase().includes(q));commandList.innerHTML=filtered.map(([cmd,desc])=>'<article class="command-card"><div class="command-head"><code class="command-code">'+escapeHtml(cmd)+'</code><button type="button" class="secondary" data-copy-command="'+escapeHtml(cmd)+'">نسخ الأمر</button></div><p>'+escapeHtml(desc)+'</p></article>').join("")||'<p class="muted">لا توجد أوامر مطابقة للبحث.</p>'; $("commandCount").textContent=filtered.length+" من "+telegramCommands.length+" أمر";}
-renderTelegramCommands();commandSearch?.addEventListener("input",renderTelegramCommands);
-commandList?.addEventListener("click",async e=>{const b=e.target.closest("[data-copy-command]");if(!b)return;const cmd=b.dataset.copyCommand;try{await navigator.clipboard.writeText(cmd);b.textContent="تم النسخ ✓";setTimeout(()=>b.textContent="نسخ الأمر",1400)}catch{const t=document.createElement("textarea");t.value=cmd;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();b.textContent="تم النسخ ✓";setTimeout(()=>b.textContent="نسخ الأمر",1400)}});
-$("saveCommandList")?.addEventListener("click",()=>{try{localStorage.setItem("manwTelegramCommandsV1",JSON.stringify(telegramCommands));$("commandSaveStatus").textContent="تم حفظ قائمة أوامر تيليجرام على هذا المتصفح."; }catch(e){$("commandSaveStatus").textContent="تعذر حفظ القائمة في المتصفح."}});
-$("restoreCommandList")?.addEventListener("click",()=>{try{const saved=JSON.parse(localStorage.getItem("manwTelegramCommandsV1")||"null");if(!Array.isArray(saved))throw new Error("no saved list");if(saved.length!==telegramCommands.length)throw new Error("version mismatch");telegramCommands.splice(0,telegramCommands.length,...saved);renderTelegramCommands();$("commandSaveStatus").textContent="تم استعادة قائمة الأوامر المحفوظة."; }catch(e){$("commandSaveStatus").textContent="لا توجد قائمة محفوظة صالحة؛ اضغط حفظ القائمة أولاً."}});
-// MANW TEXT ULTRA: local document enhancement; never overwrites the source image.
-const textUltraFile=$("textUltraFile"),textUltraRun=$("textUltraRun"),textUltraReset=$("textUltraReset"),textUltraDownload=$("textUltraDownload");
-const textUltraOriginal=$("textUltraOriginal"),textUltraCanvas=$("textUltraCanvas"),textUltraStatus=$("textUltraStatus");
-let textUltraSource=null,textUltraName="MANW-enhanced.png";
-function loadImageFromBlob(blob){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(blob),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("تعذر فتح الصورة"))};img.src=url})}
-textUltraFile?.addEventListener("change",async()=>{
- const file=textUltraFile.files?.[0];if(!file)return;
- if(!file.type.startsWith("image/")){textUltraStatus.textContent="اختار ملف صورة صالح.";return}
- if(file.size>24*1024*1024){textUltraStatus.textContent="حجم الصورة أكبر من 24 ميجابايت.";return}
- try{textUltraStatus.textContent="جاري تحميل الصورة…";textUltraSource=await loadImageFromBlob(file);textUltraOriginal.src=URL.createObjectURL(file);textUltraName=(file.name.replace(/\.[^.]+$/,"")||"MANW") + "-TEXT-ULTRA.png";textUltraRun.disabled=false;textUltraReset.disabled=true;textUltraDownload.disabled=true;textUltraStatus.textContent="تم تحميل الصورة الأصلية. اضغط تحسين وضوح الحروف."}catch(e){textUltraStatus.textContent=e.message}
-});
-function runTextUltra(){
- if(!textUltraSource)return;
- const w=textUltraSource.naturalWidth,h=textUltraSource.naturalHeight;
- if(w*h>18000000){textUltraStatus.textContent="الصورة ضخمة جدًا للمعالجة الآمنة في المتصفح؛ قلّل أبعادها أولًا.";return}
- const ctx=textUltraCanvas.getContext("2d",{willReadFrequently:true});textUltraCanvas.width=w;textUltraCanvas.height=h;ctx.drawImage(textUltraSource,0,0,w,h);
- const frame=ctx.getImageData(0,0,w,h),src=frame.data,n=w*h,gray=new Uint8ClampedArray(n),mode=$("textUltraMode").value;
- // Luminance conversion keeps the original pixel geometry and avoids AI-generated glyphs.
- for(let i=0,p=0;i<src.length;i+=4,p++)gray[p]=Math.round(.2126*src[i]+.7152*src[i+1]+.0722*src[i+2]);
- // Integral-image local background estimate removes uneven page lighting and soft shadows.
- const stride=w+1,integral=new Float64Array((w+1)*(h+1));
- for(let y=1;y<=h;y++){let row=0;for(let x=1;x<=w;x++){row+=gray[(y-1)*w+x-1];integral[y*stride+x]=integral[(y-1)*stride+x]+row}}
- const radius=Math.max(9,Math.min(31,Math.round(Math.min(w,h)*.012))),out=new Uint8ClampedArray(n);
- const strong=mode==="strong",bw=mode==="bw",k=strong?0.20:0.12;
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const x1=Math.max(0,x-radius),y1=Math.max(0,y-radius),x2=Math.min(w,x+radius+1),y2=Math.min(h,y+radius+1);
-  const sum=integral[y2*stride+x2]-integral[y1*stride+x2]-integral[y2*stride+x1]+integral[y1*stride+x1];
-  const mean=sum/((x2-x1)*(y2-y1)),v=gray[y*w+x];
-  let q;
-  if(bw)q=v<mean-7?0:255;
-  else {const corrected=(v-mean)* (strong?1.75:1.35)+mean+((235-mean)*.12);q=Math.max(0,Math.min(255,corrected));}
-  out[y*w+x]=q;
- }
- // Gentle unsharp mask on grayscale result; clamp to avoid bright/dark halos.
- const sharpened=new Uint8ClampedArray(out);
- if(!bw){for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x,blur=(out[p-1]+out[p+1]+out[p-w]+out[p+w])/4;sharpened[p]=Math.max(0,Math.min(255,out[p]+(out[p]-blur)*(strong?.48:.28)))}}
- for(let p=0,i=0;p<n;p++,i+=4){const v=sharpened[p];src[i]=src[i+1]=src[i+2]=v;src[i+3]=255}
- ctx.putImageData(frame,0,0);textUltraReset.disabled=false;textUltraDownload.disabled=false;
- textUltraStatus.textContent="اكتملت المعالجة محليًا. قارن الأصل بالنتيجة؛ لو بعض الحروف غير واضحة جرّب وضعًا آخر أو أعد التصوير مع تركيز أفضل.";
-}
-textUltraRun?.addEventListener("click",()=>{try{textUltraRun.disabled=true;textUltraStatus.textContent="جاري تحسين الحروف…";requestAnimationFrame(()=>{try{runTextUltra()}catch(e){textUltraStatus.textContent="تعذرت المعالجة: "+e.message}finally{textUltraRun.disabled=false}})}catch(e){textUltraStatus.textContent=e.message}});
-textUltraReset?.addEventListener("click",()=>{if(!textUltraSource)return;const ctx=textUltraCanvas.getContext("2d");textUltraCanvas.width=textUltraSource.naturalWidth;textUltraCanvas.height=textUltraSource.naturalHeight;ctx.drawImage(textUltraSource,0,0);textUltraReset.disabled=true;textUltraDownload.disabled=true;textUltraStatus.textContent="تمت استعادة الأصل داخل المعاينة."});
-textUltraDownload?.addEventListener("click",()=>{textUltraCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=textUltraName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)},"image/png")});
-const selectedMediaIds=new Set();
-function updateMediaSelection(){const count=selectedMediaIds.size;$("mediaSelectionCount").textContent=count?("تم تحديد "+count+" صورة"):"لم يتم تحديد صور";$("deleteSelectedImages").disabled=!count;$("downloadSelectedImages").disabled=!count}
-function mediaCardHtml(x){const url="/api/media/"+encodeURIComponent(x.id);const isImage=x.type?.startsWith("image/");return '<article class="media-item" data-media-card="'+escapeHtml(x.id)+'">'+(isImage?'<label class="media-select"><input type="checkbox" data-media-select="'+escapeHtml(x.id)+'"> تحديد الصورة</label>':'')+(x.type?.startsWith("video/")?'<video controls src="'+url+'"></video>':'<img loading="lazy" src="'+url+'" alt="الصورة الأصلية">')+'<p>'+new Date(x.createdAt).toLocaleString("ar-EG")+'</p>'+(isImage?'<div class="media-ocr" data-media-ocr="'+escapeHtml(x.id)+'">'+(x.extractedText?'<strong>النص المستخرج من الصورة</strong><pre>'+escapeHtml(x.extractedText)+'</pre>':'<span>جاري استخراج نص السؤال والاختيارات…</span>')+'</div><div class="media-actions"><button type="button" class="secondary" data-media-download="'+escapeHtml(x.id)+'">تنزيل الصورة</button><button type="button" class="danger" data-media-delete="'+escapeHtml(x.id)+'">حذف</button></div>':'')+'</article>'}
-function prependMediaItem(x){if(!x||document.querySelector('[data-media-card="'+CSS.escape(String(x.id))+'"]'))return;const empty=$("media").querySelector("p.muted");if(empty)empty.remove();$("media").insertAdjacentHTML("afterbegin",mediaCardHtml(x));updateMediaSelection()}
-async function loadMedia(){try{const d=await api("/api/media");selectedMediaIds.clear();$("media").innerHTML=d.items.length?d.items.map(mediaCardHtml).join(""):'<p class="muted">لا توجد وسائط حتى الآن.</p>';updateMediaSelection()}catch(e){$("media").textContent=e.message}}
-$("media")?.addEventListener("change",e=>{const box=e.target.closest("[data-media-select]");if(!box)return;box.checked?selectedMediaIds.add(box.dataset.mediaSelect):selectedMediaIds.delete(box.dataset.mediaSelect);updateMediaSelection()});
-$("media")?.addEventListener("click",async e=>{const download=e.target.closest("[data-media-download]");const remove=e.target.closest("[data-media-delete]");if(download){const id=download.dataset.mediaDownload;try{const response=await fetch("/api/media/"+encodeURIComponent(id)+"/download",{credentials:"same-origin"});if(!response.ok)throw new Error("تعذر تنزيل الصورة");const blob=await response.blob();const a=document.createElement("a");const url=URL.createObjectURL(blob);a.href=url;a.download="MANW-"+id;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}catch(err){$("mediaCleanupStatus").textContent=err.message}}if(remove){const id=remove.dataset.mediaDelete;if(!confirm("حذف الصورة المحددة من معرض الموقع فقط؟"))return;try{await api("/api/media/"+encodeURIComponent(id),{method:"DELETE"});await loadMedia();$("mediaCleanupStatus").textContent="تم حذف الصورة من الموقع."}catch(err){$("mediaCleanupStatus").textContent=err.message}}});
-$("selectAllImages")?.addEventListener("click",()=>{document.querySelectorAll("[data-media-select]").forEach(box=>{box.checked=true;selectedMediaIds.add(box.dataset.mediaSelect)});updateMediaSelection()});
-$("deleteSelectedImages")?.addEventListener("click",async()=>{const ids=[...selectedMediaIds];if(!ids.length)return;if(!confirm("حذف "+ids.length+" صورة من معرض الموقع فقط؟ لا يمكن التراجع عن الحذف."))return;const btn=$("deleteSelectedImages");btn.disabled=true;$("mediaCleanupStatus").textContent="جاري حذف الصور المحددة…";try{const result=await api("/api/media/delete-selected",{method:"POST",body:JSON.stringify({ids})});$("mediaCleanupStatus").textContent="تم حذف "+result.deletedCount+" صورة."+(result.failedCount?" تعذر حذف "+result.failedCount+" صورة؛ حاول مرة أخرى.":"");await loadMedia();await refresh()}catch(e){$("mediaCleanupStatus").textContent=e.message}finally{btn.disabled=false;updateMediaSelection()}});
-$("downloadSelectedImages")?.addEventListener("click",async()=>{const ids=[...selectedMediaIds];if(!ids.length)return;const btn=$("downloadSelectedImages");btn.disabled=true;let count=0;try{for(const id of ids){const response=await fetch("/api/media/"+encodeURIComponent(id)+"/download",{credentials:"same-origin"});if(!response.ok)continue;const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="MANW-"+id+".jpg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);count++;await new Promise(resolve=>setTimeout(resolve,350))}$("mediaCleanupStatus").textContent="تم تجهيز تنزيل "+count+" صورة. لو المتصفح منع التنزيلات المتعددة اسمح بها للموقع."}catch(e){$("mediaCleanupStatus").textContent="تم تنزيل "+count+" صورة قبل حدوث خطأ: "+e.message}finally{btn.disabled=false}});
-$("clearOldImages")?.addEventListener("click",async()=>{const raw=prompt("امسح الصور الأقدم من كام يوم؟ اكتب عدد الأيام (مثال: 30). الفيديوهات لن تُحذف.", "30");if(raw===null)return;const days=Number(raw);if(!Number.isInteger(days)||days<1||days>3650){$("mediaCleanupStatus").textContent="اكتب عدد أيام صحيحًا من 1 إلى 3650.";return;}if(!confirm("تأكيد حذف الصور المرفوعة إلى الموقع والأقدم من "+days+" يومًا؟ الفيديوهات لن تتأثر."))return;const btn=$("clearOldImages");btn.disabled=true;$("mediaCleanupStatus").textContent="جاري حذف الصور القديمة…";try{const result=await api("/api/media/cleanup",{method:"POST",body:JSON.stringify({days})});$("mediaCleanupStatus").textContent="تم حذف "+result.deletedCount+" صورة قديمة."+(result.failedCount?" تعذر حذف "+result.failedCount+" صورة.":"");await loadMedia();await refresh()}catch(e){$("mediaCleanupStatus").textContent=e.message}finally{btn.disabled=false}});
-document.querySelectorAll("[data-command]").forEach(b=>b.onclick=async()=>{try{await api("/api/control",{method:"POST",body:JSON.stringify({command:b.dataset.command})});$("connection").textContent="تم إرسال الأمر للهاتف"}catch(e){$("connection").textContent=e.message}});
-$("pair").onclick=async()=>{try{const d=await api("/api/device/pair-code",{method:"POST"});$("pairCode").textContent="رمز الاقتران: "+d.code+" — صالح لمدة 5 دقائق"}catch(e){$("pairCode").textContent=e.message}};
-$("passwordForm").onsubmit=async e=>{e.preventDefault();try{const d=await api("/api/password",{method:"POST",body:JSON.stringify({currentPassword:$("currentPassword").value,newPassword:$("newPassword").value})});$("passwordMessage").textContent=d.message;showLogin()}catch(err){$("passwordMessage").textContent=err.message}};
-const screenStatus=$("screenStatus");
-const viewFrame=$("frame");
-const phoneScreenFrame=$("phoneScreenFrame");
-let controlSocket=null;
-function sendRemote(payload){
-  if(!controlSocket || controlSocket.readyState!==WebSocket.OPEN){screenStatus.textContent="اتصال التحكم غير جاهز. أعد فتح لوحة التحكم.";return;}
-  controlSocket.send(JSON.stringify({type:"remote_input",payload}));
-}
-$("remoteBack")?.addEventListener("click",()=>sendRemote({action:"back"}));
-$("remoteHome")?.addEventListener("click",()=>sendRemote({action:"home"}));
-$("remoteSendText")?.addEventListener("click",()=>{const value=$("remoteText").value;if(value){sendRemote({action:"text",value});$("remoteText").value="";}});
-function framePoint(ev,img){
-  const r=img.getBoundingClientRect(), iw=img.naturalWidth||r.width, ih=img.naturalHeight||r.height;
-  const scale=Math.min(r.width/iw,r.height/ih), dw=iw*scale, dh=ih*scale;
-  const left=r.left+(r.width-dw)/2, top=r.top+(r.height-dh)/2;
-  return {x:Math.max(0,Math.min(1,(ev.clientX-left)/dw)),y:Math.max(0,Math.min(1,(ev.clientY-top)/dh))};
-}
-function bindRemoteImage(img){
-  let start=null;
-  img?.addEventListener("pointerdown",ev=>{if(!controlSocket||controlSocket.readyState!==WebSocket.OPEN)return;start=framePoint(ev,img);img.setPointerCapture?.(ev.pointerId)});
-  img?.addEventListener("pointerup",ev=>{if(!start)return;const end=framePoint(ev,img),from=start;start=null;if(Math.hypot(end.x-from.x,end.y-from.y)<0.025)sendRemote({action:"tap",x:end.x,y:end.y});else sendRemote({action:"swipe",x1:from.x,y1:from.y,x2:end.x,y2:end.y,duration:350})});
-}
-bindRemoteImage(phoneScreenFrame);
-
-// Tapping the live camera image meters autofocus, auto-exposure and auto-white-balance at that point.
-let cameraTapStart=null;
-viewFrame?.addEventListener("pointerdown",ev=>{
-  if(!controlSocket||controlSocket.readyState!==WebSocket.OPEN)return;
-  cameraTapStart=framePoint(ev,viewFrame);
-  viewFrame.setPointerCapture?.(ev.pointerId);
-});
-viewFrame?.addEventListener("pointerup",async ev=>{
-  if(!cameraTapStart)return;
-  const point=framePoint(ev,viewFrame), start=cameraTapStart;
-  cameraTapStart=null;
-  if(Math.hypot(point.x-start.x,point.y-start.y)>0.035)return;
-  try{
-    await api("/api/control",{method:"POST",body:JSON.stringify({command:"focus_point",x:point.x,y:point.y})});
-    screenStatus.textContent="تم إرسال التركيز وقياس الإضاءة على نقطة اللمس.";
-  }catch(err){screenStatus.textContent=err.message||"تعذر إرسال أمر التركيز";}
-});
-$("accessibilityRequest")?.addEventListener("click",async()=>{try{await api("/api/control",{method:"POST",body:JSON.stringify({command:"accessibility_settings"})});$("screenStatus").textContent="وصل الطلب للهاتف. اضغط إشعار MANW الذي سيظهر ثم فعّل الخدمة يدويًا من أندرويد."}catch(e){$("screenStatus").textContent=e.message}});
-$("phoneBack")?.addEventListener("click",()=>sendRemote({action:"back"}));
-$("phoneHome")?.addEventListener("click",()=>sendRemote({action:"home"}));
-$("screenStart")?.addEventListener("click",async()=>{try{await api("/api/control",{method:"POST",body:JSON.stringify({command:"screen_start"})});screenStatus.textContent="تم إرسال طلب المشاركة. وافق من إشعار MANW على الهاتف ثم وافق على نافذة أندرويد."}catch(e){screenStatus.textContent=e.message}});
-$("screenStop")?.addEventListener("click",async()=>{try{await api("/api/control",{method:"POST",body:JSON.stringify({command:"screen_stop"})});screenStatus.textContent="تم إرسال طلب إيقاف المشاركة."}catch(e){screenStatus.textContent=e.message}});
-const waPhone=$("waPhone"),waMessage=$("waMessage"),waStatus=$("waStatus");
-$("waOpen")?.addEventListener("click",async()=>{const phone=(waPhone.value||"").replace(/[^0-9]/g,"");const message=waMessage.value||"";if(phone.length<8||phone.length>15){waStatus.textContent="اكتب رقمًا دوليًا صحيحًا من 8 إلى 15 رقمًا.";return;}try{await api("/api/control",{method:"POST",body:JSON.stringify({command:"whatsapp_open",phone,message})});waStatus.textContent="تم إرسال الطلب للهاتف. اضغط إشعار MANW على الهاتف لفتح واتساب ومراجعة الرسالة."}catch(e){waStatus.textContent=e.message}});
-$("waClear")?.addEventListener("click",()=>{waPhone.value="";waMessage.value="";waStatus.textContent="تم مسح الحقول."});
-const viewZoom=$("viewZoom"),viewEnhance=$("viewEnhance");let enhanced=false;
-function setFullscreen(id,buttonId){const el=$(id),btn=$(buttonId);if(!el||!btn)return;let exitButton=null;const exit=()=>{el.classList.remove("fullscreen");exitButton?.remove();exitButton=null;btn.textContent="⛶ ملء الشاشة";};const enter=()=>{el.classList.add("fullscreen");btn.textContent="✕ خروج من ملء الشاشة";exitButton=document.createElement("button");exitButton.type="button";exitButton.className="fullscreen-exit";exitButton.textContent="✕ خروج من ملء الشاشة";exitButton.addEventListener("click",exit);el.appendChild(exitButton)};btn.addEventListener("click",()=>el.classList.contains("fullscreen")?exit():enter());el.addEventListener("dblclick",()=>el.classList.contains("fullscreen")?exit():enter());document.addEventListener("keydown",e=>{if(e.key==="Escape"&&el.classList.contains("fullscreen"))exit()})}
-setFullscreen("cameraStream","cameraExpand");setFullscreen("phoneStream","phoneExpand");
-const phoneSize=$("phoneSize");phoneSize?.addEventListener("input",()=>{const v=Number(phoneSize.value);$("phoneStream").style.width=v+"%";$("phoneStream").style.marginInline="auto";$("phoneSizeValue").textContent=v+"%"});
-function applyPreview(){const z=Number(viewZoom?.value||1);if(viewFrame){viewFrame.classList.add("inspect");viewFrame.style.transform="scale("+z+")";viewFrame.style.filter=enhanced?"contrast(1.55) brightness(1.08) saturate(.9)":"none"}$("viewZoomValue").textContent=z.toFixed(1)+"×"}
-viewZoom?.addEventListener("input",applyPreview);
-$("viewReset")?.addEventListener("click",()=>{viewZoom.value="1";enhanced=false;viewEnhance.textContent="تحسين وضوح النص";applyPreview()});
-viewEnhance?.addEventListener("click",()=>{enhanced=!enhanced;viewEnhance.textContent=enhanced?"إلغاء تحسين الوضوح":"تحسين وضوح النص";applyPreview()});
-applyPreview();
-let zoomTimer;let lastZoomSent=0;const zoomControl=$("zoomControl");if(zoomControl){zoomControl.oninput=()=>{const v=Number(zoomControl.value);$("zoomValue").textContent=(1+v*4).toFixed(1)+"×";clearTimeout(zoomTimer);zoomTimer=setTimeout(async()=>{try{await api("/api/control",{method:"POST",body:JSON.stringify({command:"zoom",value:v})})}catch(e){$("connection").textContent=e.message}},180)}}
-let audioContext=null,audioNextAt=0,audioListening=false;
-async function enableSiteAudio(){
- try{
-  const AudioCtx=window.AudioContext||window.webkitAudioContext;
-  if(!AudioCtx)throw new Error("المتصفح لا يدعم تشغيل الصوت المباشر");
-  if(!audioContext)audioContext=new AudioCtx({sampleRate:16000});
-  await audioContext.resume();audioListening=true;
-  $("audioStatus").textContent="تم تشغيل سماع الصوت بالموقع. إذا لم يصل صوت، اطلب تفعيل الميكروفون من الهاتف.";
-  $("audioListen").textContent="🔇 إيقاف سماع الصوت";
- }catch(e){$("audioStatus").textContent=e.message||"تعذر تشغيل الصوت"}
-}
-function playPhoneAudio(encoded){
- if(!audioListening||!audioContext||audioContext.state!=="running")return;
- try{
-  const raw=atob(encoded),samples=new Int16Array(raw.length/2);
-  for(let i=0;i<samples.length;i++)samples[i]=(raw.charCodeAt(i*2)|(raw.charCodeAt(i*2+1)<<8));
-  const buffer=audioContext.createBuffer(1,samples.length,16000),channel=buffer.getChannelData(0);
-  for(let i=0;i<samples.length;i++)channel[i]=samples[i]/32768;
-  const source=audioContext.createBufferSource();source.buffer=buffer;source.connect(audioContext.destination);
-  const startAt=Math.max(audioContext.currentTime+0.025,audioNextAt);source.start(startAt);audioNextAt=startAt+buffer.duration;
- }catch{}
-}
-$("audioListen")?.addEventListener("click",async()=>{
- if(audioListening){audioListening=false;audioNextAt=0;$("audioListen").textContent="▶ تشغيل الصوت بالموقع";$("audioStatus").textContent="تم إيقاف سماع الصوت في الموقع.";return;}
- await enableSiteAudio();
-});
-let eventSource,viewReconnectTimer=null,viewReconnectDelay=1000;
-function connectViewSocket(){
- if(controlSocket&&(controlSocket.readyState===WebSocket.OPEN||controlSocket.readyState===WebSocket.CONNECTING))return;
- try{
-  const ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/view");controlSocket=ws;
-  ws.onopen=()=>{if(controlSocket===ws)viewReconnectDelay=1000;screenStatus.textContent="اتصال التحكم بالموقع نشط."};
-  ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==="frame"){if(d.source==="screen_frame"){phoneScreenFrame.src="data:image/jpeg;base64,"+d.jpeg;phoneScreenFrame.classList.remove("hidden");$("phonePlaceholder").classList.add("hidden");$("phoneLive").classList.remove("hidden")}else{viewFrame.src="data:image/jpeg;base64,"+d.jpeg;viewFrame.classList.remove("hidden");$("streamPlaceholder").classList.add("hidden");$("liveBadge").classList.remove("hidden")}}if(d.type==="audio_frame")playPhoneAudio(d.pcm);if(d.type==="audio_status")$("audioStatus").textContent=d.active?"ميكروفون الهاتف يعمل — الصوت يصل مباشرة.":"ميكروفون الهاتف متوقف.";if(d.type==="media"){if(d.item)prependMediaItem(d.item);else loadMedia();}if(d.type==="media_text"){const target=document.querySelector('[data-media-ocr="'+CSS.escape(String(d.id))+'"]');if(target)target.innerHTML="<strong>النص المستخرج من الصورة</strong><pre>"+escapeHtml(d.text)+"</pre>";}if(d.type==="logs")loadLogs();if(d.type==="location")loadLocation();if(d.type==="status")refresh();if(d.type==="remote_input_result"){screenStatus.textContent=d.accepted?"تم قبول أمر "+d.action+" من خدمة التحكم.":(d.reason||"لم يُنفّذ الأمر؛ تأكد من تفعيل إمكانية الوصول.")}};
-  ws.onclose=()=>{if(controlSocket===ws)controlSocket=null;if(viewReconnectTimer)clearTimeout(viewReconnectTimer);viewReconnectTimer=setTimeout(()=>{viewReconnectTimer=null;connectViewSocket()},viewReconnectDelay);viewReconnectDelay=Math.min(viewReconnectDelay*2,10000)};
-  ws.onerror=()=>{try{ws.close()}catch{}};
- }catch{if(viewReconnectTimer)clearTimeout(viewReconnectTimer);viewReconnectTimer=setTimeout(()=>{viewReconnectTimer=null;connectViewSocket()},viewReconnectDelay);viewReconnectDelay=Math.min(viewReconnectDelay*2,10000)}
-}
-function connectEvents(){if(eventSource)eventSource.close();eventSource=new EventSource("/api/events");eventSource.onmessage=e=>{};connectViewSocket();setInterval(refresh,15000)}
-(async()=>{try{const s=await api("/api/session");s.authenticated?showDashboard():showLogin()}catch(e){showLogin()}})();
+async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",...options,headers:{...(options.headers||{})}});const type=response.headers.get("content-type")||"";const data=type.includes("application/json")?await response.json():null;if(!response.ok)throw new Error(data?.error||("HTTP "+response.status));return data}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function showDashboard(){ $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");refreshAll();if(!window.manwPoll)window.manwPoll=setInterval(refreshStatus,20000)}
+function showLogin(){ $("dashboard").classList.add("hidden");$("login").classList.remove("hidden");if(window.manwPoll)clearInterval(window.manwPoll);window.manwPoll=null}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";try{await api("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("password").value})});$("password").value="";showDashboard()}catch(err){$("loginError").textContent=err.message}});
+$("logout").addEventListener("click",async()=>{try{await api("/api/logout",{method:"POST"})}catch{}showLogin()});
+async function refreshStatus(){try{const s=await api("/api/status");$("paired").textContent=s.paired?"مقترن":"غير مقترن";$("lastSeen").textContent=s.lastSeen?new Date(s.lastSeen).toLocaleString("ar-EG"):"لم يتصل بعد";$("battery").textContent=s.battery==null?"—":s.battery+"%";$("network").textContent=s.network?.type||"—";$("mediaCount").textContent=s.mediaCount??0;$("service").textContent="تعمل";$("statusMessage").textContent="آخر تحديث: "+new Date(s.serverTime).toLocaleTimeString("ar-EG")}catch(e){$("service").textContent="غير متاحة";$("statusMessage").textContent=e.message}}
+async function loadLogs(){try{const d=await api("/api/logs");$("logs").innerHTML=d.items.length?d.items.map(x=>'<div class="log">'+esc(x.message)+'<time>'+esc(new Date(x.createdAt).toLocaleString("ar-EG"))+'</time></div>').join(""):"لا توجد سجلات."}catch(e){$("logs").textContent=e.message}}
+async function loadMedia(){try{const d=await api("/api/media");$("media").innerHTML=d.items.length?d.items.map(x=>{const src="/api/media/"+encodeURIComponent(x.id);const media=x.type?.startsWith("video/")?'<video controls preload="metadata" src="'+src+'"></video>':'<img loading="lazy" src="'+src+'" alt="وسيط">';const del=x.type?.startsWith("image/")?'<button class="danger" data-delete="'+esc(x.id)+'" type="button">حذف</button>':"";return '<article class="item">'+media+'<p>'+esc(x.name)+'<br>'+esc(new Date(x.createdAt).toLocaleString("ar-EG"))+'</p><div class="actions"><a href="'+src+'/download"><button type="button" class="secondary">تنزيل</button></a>'+del+'</div></article>'}).join(""):"لا توجد وسائط محفوظة."}catch(e){$("media").textContent=e.message}}
+async function refreshAll(){await Promise.all([refreshStatus(),loadLogs(),loadMedia(),loadBackground()])}
+$("pairButton").addEventListener("click",async()=>{try{const d=await api("/api/device/pair-code",{method:"POST"});$("pairCode").textContent=d.code;$("pairMessage").textContent="صالح لمدة 5 دقائق."}catch(e){$("pairMessage").textContent=e.message}});
+$("passwordForm").addEventListener("submit",async e=>{e.preventDefault();$("passwordMessage").textContent="";try{const d=await api("/api/password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({currentPassword:$("currentPassword").value,newPassword:$("newPassword").value})});$("passwordMessage").textContent=d.message;$("currentPassword").value="";$("newPassword").value="";showLogin()}catch(err){$("passwordMessage").textContent=err.message}});
+$("uploadMedia").addEventListener("click",async()=>{const file=$("mediaFile").files?.[0];if(!file){$("mediaMessage").textContent="اختر ملفًا أولًا.";return}const form=new FormData();form.append("file",file);$("uploadMedia").disabled=true;try{await api("/api/media/upload",{method:"POST",body:form});$("mediaMessage").textContent="تم الرفع."; $("mediaFile").value="";await loadMedia();await refreshStatus()}catch(e){$("mediaMessage").textContent=e.message}finally{$("uploadMedia").disabled=false}});
+$("refreshMedia").addEventListener("click",loadMedia);
+$("media").addEventListener("click",async e=>{const b=e.target.closest("[data-delete]");if(!b)return;if(!confirm("حذف الصورة من المعرض؟"))return;try{await api("/api/media/"+encodeURIComponent(b.dataset.delete),{method:"DELETE"});await loadMedia();await refreshStatus()}catch(err){alert(err.message)}});
+$("clearLogs").addEventListener("click",async()=>{if(!confirm("مسح جميع السجلات؟"))return;try{await api("/api/logs",{method:"DELETE"});await loadLogs()}catch(e){alert(e.message)}});
+async function loadBackground(){try{const r=await fetch("/api/settings/background/image",{credentials:"same-origin"});if(r.ok){const blob=await r.blob();const url=URL.createObjectURL(blob);document.body.style.backgroundImage='linear-gradient(#05060a99,#05060acc),url("'+url+'")';document.body.style.backgroundSize="cover";document.body.style.backgroundAttachment="fixed"}}catch{}}
+$("saveBackground").addEventListener("click",async()=>{const file=$("backgroundFile").files?.[0];if(!file){$("backgroundMessage").textContent="اختر صورة أولًا.";return}const form=new FormData();form.append("file",file);try{await api("/api/settings/background",{method:"POST",body:form});$("backgroundMessage").textContent="تم حفظ الخلفية.";await loadBackground()}catch(e){$("backgroundMessage").textContent=e.message}});
+$("resetBackground").addEventListener("click",async()=>{if(!confirm("استعادة الخلفية الأصلية؟"))return;try{await api("/api/settings/background",{method:"DELETE"});document.body.style.backgroundImage="";$("backgroundMessage").textContent="تمت الاستعادة."}catch(e){$("backgroundMessage").textContent=e.message}});
+(async()=>{try{const s=await api("/api/session");if(s.authenticated)showDashboard()}catch{}})();
 </script></body></html>

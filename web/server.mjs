@@ -6,7 +6,6 @@ import {
   randomBytes, scrypt as scryptCallback, timingSafeEqual, createHash
 } from "node:crypto";
 import { promisify } from "node:util";
-import fs from "node:fs/promises";
 import path from "node:path";
 import http from "node:http";
 
@@ -15,45 +14,73 @@ const app = express();
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true });
 const PORT = Number(process.env.PORT || 8080);
-const DATA_DIR = process.env.DATA_DIR || "/data";
-const STATE_FILE = path.join(DATA_DIR, "state.json");
-const MEDIA_DIR = path.join(DATA_DIR, "media");
-const BACKGROUND_DIR = path.join(DATA_DIR, "backgrounds");
+const PERSISTENCE_API_URL = String(process.env.PERSISTENCE_API_URL || "").replace(/\/+$/, "");
+const PERSISTENCE_API_KEY = process.env.PERSISTENCE_API_KEY || "";
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
+if (!PERSISTENCE_API_URL || !PERSISTENCE_API_KEY || !SUPABASE_ANON_KEY) {
+  throw new Error("Set PERSISTENCE_API_URL, PERSISTENCE_API_KEY and SUPABASE_ANON_KEY.");
+}
 const sessions = new Map();
 const viewers = new Set();
 const deviceSockets = new Set();
 const commands = [];
 let state;
 
-await fs.mkdir(MEDIA_DIR, { recursive: true });
-await fs.mkdir(BACKGROUND_DIR, { recursive: true });
+async function persistenceRequest(route, options = {}) {
+  const response = await fetch(PERSISTENCE_API_URL + route, {
+    method: options.method || "GET",
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      "x-manw-api-key": PERSISTENCE_API_KEY,
+      ...(options.headers || {})
+    },
+    body: options.body
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 500);
+    throw new Error("Persistent storage request failed (" + response.status + "): " + detail);
+  }
+  return response;
+}
+async function getStoredObject(file) {
+  const response = await persistenceRequest("/storage/" + encodeURIComponent(file));
+  return { buffer: Buffer.from(await response.arrayBuffer()), contentType: response.headers.get("content-type") || "application/octet-stream" };
+}
+async function putStoredObject(file, buffer, contentType) {
+  await persistenceRequest("/storage/" + encodeURIComponent(file), {
+    method: "PUT", headers: { "Content-Type": contentType || "application/octet-stream" }, body: buffer
+  });
+}
+async function deleteStoredObject(file) {
+  await persistenceRequest("/storage/" + encodeURIComponent(file), { method: "DELETE" });
+}
+async function loadState() {
+  const response = await persistenceRequest("/state");
+  const payload = await response.json();
+  return payload.state || null;
+}
 async function hashPassword(password, salt = randomBytes(16).toString("hex")) {
   const key = await scrypt(password, salt, 64);
   return { salt, hash: Buffer.from(key).toString("hex") };
 }
 let saveQueue = Promise.resolve();
 async function saveState() {
-  const snapshot = JSON.stringify(state, null, 2);
+  const snapshot = JSON.stringify(state);
   const write = async () => {
-    const temp = STATE_FILE + "." + randomBytes(12).toString("hex") + ".tmp";
-    try {
-      await fs.writeFile(temp, snapshot, { mode: 0o600 });
-      await fs.rename(temp, STATE_FILE);
-    } catch (error) {
-      await fs.rm(temp, { force: true }).catch(() => {});
-      throw error;
-    }
+    await persistenceRequest("/state", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: JSON.parse(snapshot) })
+    });
   };
   saveQueue = saveQueue.then(write, write);
   return saveQueue;
 }
-try {
-  state = JSON.parse(await fs.readFile(STATE_FILE, "utf8"));
-} catch {
+state = await loadState();
+if (!state) {
   const initial = process.env.INITIAL_ADMIN_PASSWORD;
-  if (!initial || initial.length < 10) {
-    console.error("Set INITIAL_ADMIN_PASSWORD (at least 10 characters) before starting.");
-    process.exit(1);
+  if (!initial || initial.length < 16) {
+    throw new Error("Set INITIAL_ADMIN_PASSWORD (at least 16 characters) before starting.");
   }
   state = {
     password: await hashPassword(initial),
@@ -181,18 +208,19 @@ function safeMediaItem(id) {
 }
 async function removeGalleryImage(item) {
   if (!item || typeof item.type !== "string" || !item.type.startsWith("image/")) return false;
-  try {
-    await fs.rm(path.join(MEDIA_DIR, item.file));
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
+  await deleteStoredObject(item.file);
   state.media = state.media.filter(x => x.id !== item.id);
   return true;
 }
-app.get("/api/media/:id/download", requireAuth, (req, res) => {
+app.get("/api/media/:id/download", requireAuth, async (req, res) => {
   const item = safeMediaItem(req.params.id);
   if (!item) return res.sendStatus(404);
-  res.download(item.file, item.name || "MANW-image", { root: MEDIA_DIR });
+  try {
+    const stored = await getStoredObject(item.file);
+    res.setHeader("Content-Type", stored.contentType);
+    res.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + encodeURIComponent(item.name || "MANW-image"));
+    res.send(stored.buffer);
+  } catch (error) { res.sendStatus(404); }
 });
 app.delete("/api/media/:id", requireAuth, async (req, res) => {
   const item = safeMediaItem(req.params.id);
@@ -248,11 +276,11 @@ app.post("/api/media/cleanup", requireAuth, async (req, res) => {
       continue;
     }
     try {
-      await fs.rm(path.join(MEDIA_DIR, item.file));
+      await deleteStoredObject(item.file);
       deletedCount++;
     } catch (error) {
-      if (error.code === "ENOENT") deletedCount++;
-      else { failedCount++; retained.push(item); }
+      failedCount++;
+      retained.push(item);
     }
   }
   state.media = retained;
@@ -266,24 +294,18 @@ app.post("/api/media/cleanup", requireAuth, async (req, res) => {
 app.get("/api/logs", requireAuth, (req, res) => res.json({ items: state.logs.slice(0, 100) }));
 app.delete("/api/logs", requireAuth, async (req, res) => { state.logs = []; commands.length = 0; await saveState(); broadcast({ type: "logs" }); res.json({ ok: true }); });
 app.get("/api/media/:id", requireAuth, async (req, res) => {
-  const item = state.media.find(x => x.id === req.params.id);
+  const item = safeMediaItem(req.params.id);
   if (!item) return res.sendStatus(404);
-  res.sendFile(path.join(MEDIA_DIR, item.file));
+  try {
+    const stored = await getStoredObject(item.file);
+    res.setHeader("Content-Type", stored.contentType);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.send(stored.buffer);
+  } catch (error) { res.sendStatus(404); }
 });
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, MEDIA_DIR),
-  filename: (_req, file, cb) => cb(null, randomBytes(16).toString("hex") + path.extname(file.originalname).slice(0, 8))
-});
-const upload = multer({ storage, limits: { fileSize: 40 * 1024 * 1024, files: 1 } });
-const backgroundStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, BACKGROUND_DIR),
-  filename: (_req, file, cb) => {
-    const ext = ({ "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" })[file.mimetype];
-    cb(null, randomBytes(16).toString("hex") + ext);
-  }
-});
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024, files: 1 } });
 const backgroundUpload = multer({
-  storage: backgroundStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024, files: 1 },
   fileFilter: (_req, file, cb) => cb(null, ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.mimetype))
 });
@@ -291,23 +313,31 @@ app.get("/api/settings/background", requireAuth, (_req, res) => {
   const file = state.background?.file;
   res.json({ exists: !!file, updatedAt: state.background?.updatedAt || null });
 });
-app.get("/api/settings/background/image", requireAuth, (req, res) => {
+app.get("/api/settings/background/image", requireAuth, async (req, res) => {
   const file = state.background?.file;
   if (!file || path.basename(file) !== file) return res.sendStatus(404);
-  res.sendFile(file, { root: BACKGROUND_DIR, headers: { "Cache-Control": "private, no-store" } });
+  try {
+    const stored = await getStoredObject(file);
+    res.setHeader("Content-Type", stored.contentType);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.send(stored.buffer);
+  } catch (error) { res.sendStatus(404); }
 });
 app.post("/api/settings/background", requireAuth, backgroundUpload.single("file"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "اختار صورة JPG أو PNG أو WEBP أو GIF" });
   const previous = state.background;
-  state.background = { file: req.file.filename, updatedAt: new Date().toISOString() };
+  const ext = ({ "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" })[req.file.mimetype];
+  const file = randomBytes(16).toString("hex") + ext;
   try {
+    await putStoredObject(file, req.file.buffer, req.file.mimetype);
+    state.background = { file, updatedAt: new Date().toISOString() };
     await saveState();
-    if (previous?.file && path.basename(previous.file) === previous.file) await fs.rm(path.join(BACKGROUND_DIR, previous.file), { force: true });
+    if (previous?.file && path.basename(previous.file) === previous.file) await deleteStoredObject(previous.file);
     res.json({ ok: true, updatedAt: state.background.updatedAt });
   } catch (error) {
     state.background = previous || null;
-    await fs.rm(req.file.path, { force: true }).catch(() => {});
-    res.status(500).json({ error: "تعذر حفظ الخلفية على الخادم" });
+    await deleteStoredObject(file).catch(() => {});
+    res.status(500).json({ error: "تعذر حفظ الخلفية على التخزين الدائم" });
   }
 });
 app.delete("/api/settings/background", requireAuth, async (_req, res) => {
@@ -315,7 +345,7 @@ app.delete("/api/settings/background", requireAuth, async (_req, res) => {
   state.background = null;
   try {
     await saveState();
-    if (previous?.file && path.basename(previous.file) === previous.file) await fs.rm(path.join(BACKGROUND_DIR, previous.file), { force: true });
+    if (previous?.file && path.basename(previous.file) === previous.file) await deleteStoredObject(previous.file);
     res.json({ ok: true });
   } catch (error) {
     state.background = previous || null;
@@ -362,7 +392,9 @@ app.get("/api/device/commands", requireDevice, (_req, res) => {
 });
 app.post("/api/device/media", requireDevice, upload.single("file"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "الملف مفقود" });
-  const item = { id: randomBytes(12).toString("hex"), file: req.file.filename, name: path.basename(req.file.originalname), type: req.file.mimetype, size: req.file.size, createdAt: new Date().toISOString() };
+  const file = randomBytes(16).toString("hex") + path.extname(req.file.originalname).slice(0, 8);
+  await putStoredObject(file, req.file.buffer, req.file.mimetype);
+  const item = { id: randomBytes(12).toString("hex"), file, name: path.basename(req.file.originalname), type: req.file.mimetype, size: req.file.size, createdAt: new Date().toISOString() };
   state.media.unshift(item); state.media = state.media.slice(0, 500);
   addLog("تم رفع وسيط جديد: " + item.name);
   await saveState(); broadcast({ type: "media", item }); res.json({ ok: true, item });
@@ -484,4 +516,5 @@ server.on("upgrade", (req, socket, head) => {
   socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); socket.destroy();
 });
 
+app.get("/healthz", (_req, res) => res.status(200).json({ ok: true, service: "manw-control-center" }));
 server.listen(PORT, "0.0.0.0", () => console.log(`MANW Control listening on ${PORT}`));

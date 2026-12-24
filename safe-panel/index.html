@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#09090d"><title>MANW • لوحة التحكم الآمنة</title>
+<style>
+:root{color-scheme:dark;--bg:#08090d;--panel:#11131b;--line:#292d39;--red:#ed2344;--muted:#a5a8b3;--white:#f5f5f7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#35101b 0,transparent 45%),var(--bg);color:var(--white);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+.wrap{max-width:920px;margin:auto;padding:28px 18px 60px}.brand{text-align:center;padding:26px 10px 30px}.sigil{font-size:42px;color:var(--red);text-shadow:0 0 22px #ed234477}.brand h1{font-size:clamp(25px,6vw,42px);letter-spacing:2px;margin:8px 0}.brand p,.muted{color:var(--muted)}.eyebrow{color:#ff7185;font-size:12px;letter-spacing:2px}
+.banner{border:1px solid #713043;background:#260d16;border-radius:14px;padding:16px;margin:0 0 18px;line-height:1.8}.banner strong{color:#ff7185}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.card{background:linear-gradient(145deg,#151720,#0e1016);border:1px solid var(--line);border-radius:16px;padding:18px;min-height:145px}.card h2{font-size:17px;margin:0 0 10px}.card p{color:var(--muted);line-height:1.7;margin:0}.symbol{font-size:24px;color:var(--red);margin-bottom:12px}.section{margin-top:18px}.section h2{font-size:19px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}button,.file-label{border:0;border-radius:10px;padding:12px 16px;background:var(--red);color:white;font-weight:700;font-size:14px;cursor:pointer}.secondary{background:#20232d;border:1px solid #3a3e4c}.file-label{display:inline-block}.preview{margin-top:14px;display:none;border:1px dashed #4a4e5b;border-radius:12px;padding:12px}.preview img{max-width:100%;max-height:320px;display:block;margin:auto;border-radius:8px}.status{display:inline-flex;align-items:center;gap:8px;color:#f5c7ce}.dot{width:9px;height:9px;background:#e5a33a;border-radius:50%}footer{text-align:center;color:#777b88;font-size:12px;margin-top:32px}
+input{display:none}
+</style>
+</head>
+<body><main class="wrap">
+<header class="brand"><div class="sigil">☠</div><div class="eyebrow">BLACK SYSTEM • AUTHORIZED ACCESS ONLY</div><h1>𝓜𝓐𝓝𝓦 𓄿 𝓐𝓗𝓜𝓔𝓓</h1><p>لوحة تحكم آمنة — إصدار تجريبي</p></header>
+<div class="banner"><strong>تنبيه أمان:</strong> هذه نسخة واجهة آمنة فقط. لا يوجد اتصال نشط بالهاتف حاليًا، ولا يتم تشغيل الكاميرا أو الميكروفون أو الموقع أو مشاركة الشاشة أو التحكم باللمس من هذه الصفحة.</div>
+<section class="grid">
+<article class="card"><div class="symbol">◈</div><h2>حالة النظام</h2><p><span class="status"><i class="dot"></i> الواجهة تعمل — الجهاز غير متصل</span></p></article>
+<article class="card"><div class="symbol">⌁</div><h2>ربط الهاتف</h2><p>سيكون الربط برمز مؤقت، مع تأكيد ظاهر على الهاتف قبل مشاركة أي بيانات.</p></article>
+<article class="card"><div class="symbol">▣</div><h2>مشاركة الصور</h2><p>يمكنك اختيار صورة يدويًا من جهازك لمعاينتها هنا. لا يتم رفعها إلى أي خادم.</p></article>
+</section>
+<section class="card section"><h2>معاينة صورة تختارها بنفسك</h2><p class="muted">المعاينة محلية داخل المتصفح فقط؛ إغلاق الصفحة ينهي المعاينة ولا تُرسل الصورة لأي جهة.</p>
+<div class="actions"><label class="file-label" for="pick">اختيار صورة من الجهاز</label><input id="pick" type="file" accept="image/*"><button id="clear" class="secondary" type="button">مسح المعاينة</button></div>
+<div id="preview" class="preview"><img id="photo" alt="معاينة الصورة المختارة"><p id="filename" class="muted"></p></div></section>
+<section class="card section"><h2>مبادئ الخصوصية</h2><p>لا توجد مراقبة خفية. أي مشاركة مستقبلية للكاميرا أو الموقع أو الشاشة يجب أن تبدأ من الهاتف نفسه بموافقة صريحة، ويمكن إيقافها من الهاتف في أي وقت. لا تحفظ هذه الصفحة كلمات مرور أو رموز سرية.</p></section>
+<footer>MANW • BLACK / RED • SAFE BUILD<br>هذه الواجهة لا تدّعي وجود اتصال أو وظائف لم يتم تنفيذها.</footer>
+</main>
+<script>
+const input=document.getElementById('pick'),preview=document.getElementById('preview'),photo=document.getElementById('photo'),filename=document.getElementById('filename');let currentUrl='';
+input.addEventListener('change',()=>{const f=input.files&&input.files[0];if(!f)return;if(!f.type.startsWith('image/')){alert('اختار ملف صورة صالحًا');input.value='';return}if(currentUrl)URL.revokeObjectURL(currentUrl);currentUrl=URL.createObjectURL(f);photo.src=currentUrl;filename.textContent=f.name+' — '+Math.round(f.size/1024)+' KB • معاينة محلية فقط';preview.style.display='block'});
+document.getElementById('clear').addEventListener('click',()=>{if(currentUrl)URL.revokeObjectURL(currentUrl);currentUrl='';photo.removeAttribute('src');filename.textContent='';preview.style.display='none';input.value=''});
+</script></body></html>

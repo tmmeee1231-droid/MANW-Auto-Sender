@@ -15,9 +15,6 @@ const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
 const PERSISTENCE_API_URL = String(process.env.PERSISTENCE_API_URL || "").replace(/\/+$/, "");
 const PERSISTENCE_API_KEY = process.env.PERSISTENCE_API_KEY || "";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
-if (!PERSISTENCE_API_URL || !PERSISTENCE_API_KEY || !SUPABASE_ANON_KEY) {
-  throw new Error("Set PERSISTENCE_API_URL, PERSISTENCE_API_KEY and SUPABASE_ANON_KEY.");
-}
 const sessions = new Map();
 let state;
 
@@ -72,6 +69,9 @@ async function saveState() {
   return saveQueue;
 }
 async function initializeState() {
+  if (!PERSISTENCE_API_URL || !PERSISTENCE_API_KEY || !SUPABASE_ANON_KEY) {
+    throw new Error("Set PERSISTENCE_API_URL, PERSISTENCE_API_KEY and SUPABASE_ANON_KEY.");
+  }
   state = await loadState();
   if (!state) {
     const initial = process.env.INITIAL_ADMIN_PASSWORD;

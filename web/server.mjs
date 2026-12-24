@@ -11,7 +11,7 @@ import http from "node:http";
 const scrypt = promisify(scryptCallback);
 const app = express();
 const server = http.createServer(app);
-const PORT = Number(process.env.PORT || 8080);
+const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
 const PERSISTENCE_API_URL = String(process.env.PERSISTENCE_API_URL || "").replace(/\/+$/, "");
 const PERSISTENCE_API_KEY = process.env.PERSISTENCE_API_KEY || "";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "";

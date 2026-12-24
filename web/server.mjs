@@ -71,40 +71,53 @@ async function saveState() {
   saveQueue = saveQueue.then(write, write);
   return saveQueue;
 }
-state = await loadState();
-if (!state) {
-  const initial = process.env.INITIAL_ADMIN_PASSWORD;
-  if (!initial || initial.length < 16) {
-    throw new Error("Set INITIAL_ADMIN_PASSWORD (at least 16 characters) before starting.");
+async function initializeState() {
+  state = await loadState();
+  if (!state) {
+    const initial = process.env.INITIAL_ADMIN_PASSWORD;
+    if (!initial || initial.length < 16) {
+      throw new Error("Set INITIAL_ADMIN_PASSWORD (at least 16 characters) before starting.");
+    }
+    state = {
+      password: await hashPassword(initial),
+      deviceTokenHash: null,
+      paired: false,
+      lastSeen: null,
+      cameraActive: false,
+      accessibilityEnabled: false,
+      battery: null,
+      media: [],
+      createdAt: new Date().toISOString()
+    };
+    await saveState();
   }
-  state = {
-    password: await hashPassword(initial),
-    deviceTokenHash: null,
-    paired: false,
-    lastSeen: null,
-    cameraActive: false,
-    accessibilityEnabled: false,
-    battery: null,
-    media: [],
-    createdAt: new Date().toISOString()
-  };
-  await saveState();
+  if (!state.media) state.media = [];
+  if (!Array.isArray(state.logs)) state.logs = [];
+  if (!state.background || typeof state.background !== "object") state.background = null;
+  if (!state.network || typeof state.network !== "object") state.network = null;
+  const requestedAdminPassword = process.env.MANW_RESET_ADMIN_PASSWORD;
+  if (requestedAdminPassword && requestedAdminPassword.length >= 10 && state.passwordResetMarker !== "manw-black-gate-v1") {
+    state.password = await hashPassword(requestedAdminPassword);
+    state.passwordResetMarker = "manw-black-gate-v1";
+    await saveState();
+  }
 }
-if (!state.media) state.media = [];
-if (!Array.isArray(state.logs)) state.logs = [];
-if (!state.background || typeof state.background !== "object") state.background = null;
-if (!state.network || typeof state.network !== "object") state.network = null;
-// One-time administrator password rotation, supplied only through Railway's secret environment variables.
-const requestedAdminPassword = process.env.MANW_RESET_ADMIN_PASSWORD;
-if (requestedAdminPassword && requestedAdminPassword.length >= 10 && state.passwordResetMarker !== "manw-black-gate-v1") {
-  state.password = await hashPassword(requestedAdminPassword);
-  state.passwordResetMarker = "manw-black-gate-v1";
-  await saveState();
-}
+const bootPromise = initializeState();
+bootPromise.catch(error => console.error("MANW initialization failed:", error));
 
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(express.json({ limit: "1mb" }));
+app.use(async (req, res, next) => {
+  if (req.path === "/healthz") return next();
+  try {
+    await bootPromise;
+    next();
+  } catch (error) {
+    console.error("MANW request blocked because initialization failed:", error);
+    res.status(503).json({ ok: false, error: "Service initialization failed. Check runtime logs." });
+  }
+});
 app.use(express.static(path.join(process.cwd(), "web", "public"), { index: "index.html" }));
 
 function parseCookies(header = "") {

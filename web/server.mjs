@@ -111,13 +111,16 @@ bootPromise.catch(error => console.error("MANW initialization failed:", error));
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(express.json({ limit: "1mb" }));
+// Keep platform startup probes and the static dashboard responsive while
+// persistent storage initializes. Only API calls depend on the state being ready.
+
 app.use(async (req, res, next) => {
-  if (req.path === "/healthz") return next();
+  if (!req.path.startsWith("/api/")) return next();
   try {
     await bootPromise;
     next();
   } catch (error) {
-    console.error("MANW request blocked because initialization failed:", error);
+    console.error("MANW API blocked because initialization failed:", error);
     res.status(503).json({ ok: false, error: "Service initialization failed. Check runtime logs." });
   }
 });

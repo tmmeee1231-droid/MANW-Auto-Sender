@@ -11,7 +11,10 @@ import http from "node:http";
 const scrypt = promisify(scryptCallback);
 const app = express();
 const server = http.createServer(app);
-const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
+const portCandidates = [process.env.PORT, process.env.SERVER_PORT, process.env.ENZONIC_PORT, "3000"]
+  .map(value => Number.parseInt(String(value || ""), 10))
+  .filter(value => Number.isInteger(value) && value > 0 && value < 65536);
+const PORT = portCandidates[0];
 const PERSISTENCE_API_URL = String(process.env.PERSISTENCE_API_URL || "").replace(/\/+$/, "");
 const PERSISTENCE_API_KEY = process.env.PERSISTENCE_API_KEY || "";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
@@ -402,5 +405,10 @@ server.on("error", error => {
 });
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`MANW Control listening on 0.0.0.0:${PORT}`);
-  console.log("MANW startup revision: server-port-priority");
+  console.log("MANW startup revision: robust-port-selection");
+  console.log("MANW port variables present:", JSON.stringify({
+    PORT: Boolean(process.env.PORT),
+    SERVER_PORT: Boolean(process.env.SERVER_PORT),
+    ENZONIC_PORT: Boolean(process.env.ENZONIC_PORT)
+  }));
 });

@@ -272,7 +272,7 @@ app.post("/api/media/cleanup", requireAuth, async (req, res) => {
   res.json({ ok: failedCount === 0, deletedCount, failedCount });
 });
 app.get("/api/logs", requireAuth, (req, res) => res.json({ items: state.logs.slice(0, 100) }));
-app.delete("/api/logs", requireAuth, async (req, res) => { state.logs = []; commands.length = 0; await saveState(); broadcast({ type: "logs" }); res.json({ ok: true }); });
+app.delete("/api/logs", requireAuth, async (req, res) => { state.logs = []; await saveState(); broadcast({ type: "logs" }); res.json({ ok: true }); });
 app.get("/api/media/:id", requireAuth, async (req, res) => {
   const item = safeMediaItem(req.params.id);
   if (!item) return res.sendStatus(404);
@@ -288,6 +288,18 @@ const backgroundUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024, files: 1 },
   fileFilter: (_req, file, cb) => cb(null, ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.mimetype))
+});
+app.post("/api/media/upload", requireAuth, upload.single("file"), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "اختار ملف صورة أو فيديو" });
+  if (!/^(image|video)\//.test(req.file.mimetype)) return res.status(400).json({ error: "نوع الملف غير مدعوم" });
+  const ext = path.extname(req.file.originalname).slice(0, 8).replace(/[^A-Za-z0-9.]/g, "");
+  const file = randomBytes(16).toString("hex") + ext;
+  await putStoredObject(file, req.file.buffer, req.file.mimetype);
+  const item = { id: randomBytes(12).toString("hex"), file, name: path.basename(req.file.originalname).slice(0, 180), type: req.file.mimetype, size: req.file.size, createdAt: new Date().toISOString() };
+  state.media.unshift(item); state.media = state.media.slice(0, 500);
+  addLog("تم رفع ملف يدويًا إلى المعرض: " + item.name);
+  await saveState();
+  res.json({ ok: true, item });
 });
 app.get("/api/settings/background", requireAuth, (_req, res) => {
   const file = state.background?.file;

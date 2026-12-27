@@ -97,6 +97,8 @@ class CameraSessionService : Service(), LifecycleOwner {
     @Volatile private var streamSocket: WebSocket? = null
     private val streamConnecting = AtomicBoolean(false)
     @Volatile private var lastStreamFrameAt = 0L
+    @Volatile private var lastStreamConnectAttemptAt = 0L
+    @Volatile private var lastStreamFailureNoticeAt = 0L
     private var receiverRegistered = false
 
     private val commandReceiver = object : BroadcastReceiver() {
@@ -241,7 +243,10 @@ class CameraSessionService : Service(), LifecycleOwner {
 
     private fun connectLiveStream() {
         val prefs = SecurePrefs.get(this)
-        if (!prefs.getBoolean("web_paired", false) || !streamConnecting.compareAndSet(false, true)) return
+        val now = System.currentTimeMillis()
+        if (!prefs.getBoolean("web_paired", false) || streamSocket != null) return
+        if (now - lastStreamConnectAttemptAt < 10_000L || !streamConnecting.compareAndSet(false, true)) return
+        lastStreamConnectAttemptAt = now
         val base = prefs.getString("web_base_url", "").orEmpty()
         val token = prefs.getString("web_device_token", "").orEmpty()
         if (base.isBlank() || token.isBlank()) { streamConnecting.set(false); return }
@@ -252,6 +257,7 @@ class CameraSessionService : Service(), LifecycleOwner {
                 .newWebSocket(request, object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
                         streamConnecting.set(false)
+                        lastStreamFailureNoticeAt = 0L
                         webSocket.send(JSONObject().put("type", "status").put("cameraActive", true).toString())
                     }
                     override fun onMessage(webSocket: WebSocket, text: String) {
@@ -289,7 +295,11 @@ class CameraSessionService : Service(), LifecycleOwner {
                     override fun onFailure(webSocket: WebSocket, t: Throwable, response: okhttp3.Response?) {
                         if (streamSocket === webSocket) streamSocket = null
                         streamConnecting.set(false)
-                        sendStatus("انقطع اتصال البث بالموقع. أعد تشغيل جلسة الكاميرا لإعادة الاتصال.")
+                        val failedAt = System.currentTimeMillis()
+                        if (failedAt - lastStreamFailureNoticeAt >= 10 * 60_000L) {
+                            lastStreamFailureNoticeAt = failedAt
+                            sendStatus("انقطع اتصال البث بالموقع. سيحاول التطبيق إعادة الاتصال تلقائيًا؛ لن تتكرر رسالة التنبيه باستمرار.")
+                        }
                     }
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                         if (streamSocket === webSocket) streamSocket = null

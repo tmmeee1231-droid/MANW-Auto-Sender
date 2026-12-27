@@ -101,7 +101,7 @@ class MainActivity : AppCompatActivity() {
         val webUrl = EditText(this).apply {
             hint = "رابط الموقع https://..."
             setSingleLine(true); setTextColor(-1); setHintTextColor(0xFF9CA3AF.toInt())
-            setText(prefs.getString("web_base_url", "https://manw-control-center-production.up.railway.app"))
+            setText(prefs.getString("web_base_url", "https://manw-control-center.vercel.app"))
         }
         root.addView(webUrl)
         val webCode = EditText(this).apply {
